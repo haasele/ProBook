@@ -1,0 +1,30 @@
+[project]
+name = "probook"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+  "tree-sitter>=0.25",
+  "tree-sitter-python",
+  "tree-sitter-rust",
+  "tree-sitter-javascript",
+  "tree-sitter-typescript",
+  "tree-sitter-go",
+  "tree-sitter-java",
+  "tree-sitter-c",
+  "tree-sitter-cpp",
+  "pandas>=2.3.3",
+  "tree-sitter-php>=0.26.0",
+  "textual[syntax]>=8.2.8",
+  "msgpack>=1.2.4",
+  "pillow>=12.3.0",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+# No package build needed: the backend runs right from the source folder.
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

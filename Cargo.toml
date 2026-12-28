@@ -1,0 +1,11 @@
+[workspace]
+members = ["crates/app"]
+resolver = "2"
+
+# Cited in [[Development/Decisions]]
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+lto = "thin"
+strip = true

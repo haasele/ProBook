@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "probook": {
+      "command": "/home/lh/Documents/GitHub/private/haasele/probook/target/debug/probook",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
+}
