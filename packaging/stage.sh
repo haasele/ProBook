@@ -26,8 +26,14 @@ for target in "$@"; do
   (cd "$work" && grep " $file\$" "$OLDPWD/packaging/uv.sha256" | $sha256 -c -)
   mkdir "$work/$target"
   case $file in
-    *.zip) unzip -q "$work/$file" -d "$work/$target" && found+=("$work/$target/uv.exe") ;;
-    *) tar -xzf "$work/$file" -C "$work/$target" --strip-components 1 && found+=("$work/$target/uv") ;;
+    *.zip)
+      7z x -bso0 -o"$work/$target" "$work/$file"
+      found+=("$work/$target/uv.exe")
+      ;;
+    *)
+      tar -xzf "$work/$file" -C "$work/$target" --strip-components 1
+      found+=("$work/$target/uv")
+      ;;
   esac
 done
 if [ ${#found[@]} -gt 1 ]; then

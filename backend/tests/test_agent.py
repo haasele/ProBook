@@ -53,6 +53,13 @@ def test_init(project, capsys, tmp_path, monkeypatch):
     assert main(["nonsense"]) == 2
 
 
+def test_pipes_are_utf8(project):
+    env = {**os.environ, "PYTHONIOENCODING": "cp1252"}
+    run = lambda *args, **kw: subprocess.run([sys.executable, "-m", "probook.cli", *args], env=env, cwd=BACKEND, capture_output=True, check=True, **kw).stdout  # noqa: E731
+    run("write", "Arrow", input="a → 日".encode())
+    assert "a → 日" in run("read", "Arrow").decode()
+
+
 def test_citing_and_checking(project, capsys, monkeypatch):
     monkeypatch.setenv("PROBOOK_CWD", str(project / "src"))
     d = ask(capsys, "cite", "cart.py::Cart.total")

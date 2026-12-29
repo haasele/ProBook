@@ -11,6 +11,8 @@
       <Directory Id="INSTALLFOLDER" Name="ProBook" />
     </StandardDirectory>
 
+    <StandardDirectory Id="ProgramMenuFolder" />
+
     <ComponentGroup Id="Program" Directory="INSTALLFOLDER">
       <Files Include="$(Root)\stage\ProBook\**" />
     </ComponentGroup>
