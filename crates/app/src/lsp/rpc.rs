@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -60,8 +60,19 @@ pub fn write_message(w: &mut impl Write, message: &Value) -> std::io::Result<()>
 }
 
 impl Conn {
-    pub fn spawn(ctx: &egui::Context, program: &Path, args: &[String], root: &Path) -> std::io::Result<Conn> {
-        let mut child = Command::new(program).args(args).current_dir(root).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
+    pub fn spawn(
+        ctx: &egui::Context,
+        program: &Path,
+        args: &[String],
+        root: &Path,
+    ) -> std::io::Result<Conn> {
+        let mut child = crate::platform::command(program)
+            .args(args)
+            .current_dir(root)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?;
         let log = Arc::new(Mutex::new(VecDeque::new()));
         let (in_tx, incoming) = channel();
         let (out, out_rx) = channel::<Value>();
@@ -100,7 +111,12 @@ impl Conn {
                 }
             });
         }
-        Ok(Conn { child: Some(child), out: Some(out), incoming, log })
+        Ok(Conn {
+            child: Some(child),
+            out: Some(out),
+            incoming,
+            log,
+        })
     }
 
     pub fn send(&self, mut message: Value) {
@@ -130,7 +146,9 @@ impl Drop for Conn {
         self.send(json!({"id": 0, "method": "shutdown"}));
         self.send(json!({"method": "exit"}));
         self.out = None;
-        let Some(mut child) = self.child.take() else { return };
+        let Some(mut child) = self.child.take() else {
+            return;
+        };
         std::thread::spawn(move || {
             let until = Instant::now() + Duration::from_secs(3);
             while Instant::now() < until {

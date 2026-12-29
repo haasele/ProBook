@@ -2,16 +2,17 @@
 import asyncio
 import json
 import os
+import sqlite3
 import subprocess
 from pathlib import Path
 
 import pytest
-from textual.widgets import TextArea
+from textual.widgets import DataTable, Select, TextArea
 
 from probook import agent, config, nvim
 from probook.doc import Cite
 from probook.headings import Painter
-from probook.tui import Card, CheatSheet, Confirm, GitPage, Note, ProBook, slug
+from probook.tui import Card, CheatSheet, Confirm, Database, GitPage, Note, ProBook, slug
 
 
 @pytest.fixture
@@ -196,6 +197,45 @@ def test_sidebar_fits_its_entries(project):
 
 
 # Cited in [[Development/Tests and CI]]
+def test_notes_from_elsewhere_ask_for_a_review(project):
+    (project / ".probook/notes/Other.md").write_text("# Other\n\n![[shop:cart.py::total]]\n", encoding="utf-8")
+
+    async def go():
+        app = ProBook(project, "Other")
+        async with app.run_test(size=(140, 45)) as pilot:
+            await until(pilot, lambda: len(app.query(Card)) == 1 and app.query(".stale"))
+            app.query_one(Card).focus()
+            await pilot.press("m")
+            await until(pilot, lambda: not app.query(".stale"))
+            assert agent.Notebook(project).check("Other")["problems"] == []
+    asyncio.run(go())
+
+
+def test_database(project):
+    with sqlite3.connect(project / "shop.db") as db:
+        db.executescript("CREATE TABLE items (id INTEGER, name TEXT); CREATE TABLE orders (id INTEGER);")
+        db.executemany("INSERT INTO items VALUES (?, ?)", [(i, None if i == 1 else f"item {i}") for i in range(250)])
+    db.close()
+
+    async def go():
+        app = ProBook(project, "Cart")
+        async with app.run_test(size=(140, 45)) as pilot:
+            await until(pilot, lambda: app.query(Card))
+            await app.open_doc(("file", "shop", "shop.db"))
+            grid = app.query_one(Database).query_one(DataTable)
+            await until(pilot, lambda: grid.row_count == 200)
+            assert str(grid.get_row_at(1)[1]) == "NULL"
+            await until(pilot, lambda: grid.has_focus)
+            await pilot.press("n")
+            await until(pilot, lambda: grid.row_count == 50)
+            await pilot.press("n")  # there is no third page
+            await pilot.press("p")
+            await until(pilot, lambda: grid.row_count == 200)
+            app.query_one("#tables", Select).value = "orders"
+            await until(pilot, lambda: grid.row_count == 0 and len(grid.columns) == 1)
+    asyncio.run(go())
+
+
 def test_markdown_files(project):
     (project / "docs").mkdir()
     (project / "docs/a.md").write_text("# A\n\n<img width=\"3\" alt=\"Picture\" src=\"x.png\" />\n\n> [!Danger] Careful\n> Text\n\n![[shop:cart.py::total]]\n")

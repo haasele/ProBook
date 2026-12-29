@@ -17,7 +17,7 @@ A citation stands alone on its line. `shop` is the repository's name. `[[Other n
 ## When you change code
 
 1. Before: `probook refs src/cart.py::Cart.total` lists the notes that cite it. Read them with `probook read NOTE`; they often explain why the code is the way it is.
-2. After: `probook check` lists citations that are broken (renamed, moved, deleted) or whose code changed.
+2. After: `probook check` lists citations that are broken (renamed, moved, deleted), whose code changed, or that nobody reviewed yet. It compares only the cited lines: after changing a constant or helper, also read the notes of the code that uses it.
 3. For each one, compare the prose with the new code. Correct the note if it is wrong, then run `probook review NOTE`. Do not mark a note as reviewed without comparing.
 
 Skip this when `refs` finds nothing. Don't write notes nobody asked for.
@@ -37,7 +37,7 @@ Skip this when `refs` finds nothing. Don't write notes nobody asked for.
 | `probook read NOTE` | the note and the code it cites |
 | `probook refs TARGET` | notes that cite a file or symbol |
 | `probook cite TARGET` | a checked citation |
-| `probook check [NOTE]` | broken and changed citations; exit status 1 if there are any |
+| `probook check [NOTE]` | broken, changed and unreviewed citations; exit status 1 if there are any |
 | `probook write NOTE < file` | a new note |
 | `probook append NOTE TEXT`, `probook edit NOTE OLD NEW` | change a note |
 | `probook rename NOTE NEW` | rename, links follow |

@@ -14,13 +14,17 @@ Without ProBook these are plain Markdown files. Begin with [Start](.probook/note
 
 ## Getting started
 
-You need Rust, [uv](https://docs.astral.sh/uv/) and git (with `user.name`/`user.email`).
+Download a package from [Releases](https://github.com/haasele/ProBook/releases): `.msi` or portable `.zip` for Windows, `.dmg` for macOS,
+`.deb`, `.rpm` or `.AppImage` for Linux. You need git (with `user.name`/`user.email`). uv is included; it fetches Python and
+packages on the first start (you need to be online once). The packages are not signed, so macOS and Windows warn at first.
+
+From the source you need Rust, [uv](https://docs.astral.sh/uv/) and git:
 
     cargo install --path crates/app     # puts `probook` into ~/.cargo/bin
     cd MyProject && probook .
 
-Keep the source folder afterwards: the backend runs from it with `uv run`. uv fetches Python and packages on the first start
-(you need to be online once), at the versions fixed in `backend/uv.lock`.
+Keep the source folder afterwards: the backend runs from it with `uv run`, at the versions fixed in `backend/uv.lock`.
+How packages and releases are made: [packaging/README.md](packaging/README.md).
 
 Tests:
 
@@ -41,12 +45,12 @@ A package for plugins or your own code blocks:
 | `status`, `notes`, `read`, `search`, `symbols` | Read |
 | `probook refs PATH::Symbol` | Notes that cite this place |
 | `probook cite PATH::Symbol` | A checked citation with its code |
-| `probook check` | Broken citations and citations whose code has changed; status 1 if there are any (also for CI) |
+| `probook check` | Citations that are broken, changed or not reviewed yet; status 1 if there are any (also for CI) |
 | `write`, `append`, `edit`, `rename`, `delete`, `review` | Change notes |
 
 All commands find the notebook from the current folder upwards, `-n FOLDER` picks another one, `--json` prints JSON. A notebook in a subfolder of a repository cites the whole repository.
 
-**Terminal interface:** tree of notes and code, tabs, the views Reading/Split/Source (Ctrl+E), search (Ctrl+P), source control (Ctrl+G), running code, comments, themes and a shell (F9). F1 shows all commands. Only the window has: live preview, language servers, pictures/PDF/media, PDF export, bundles and managing plugins.
+**Terminal interface:** tree of notes and code, tabs, the views Reading/Split/Source (Ctrl+E), search (Ctrl+P), source control (Ctrl+G), running code, comments, themes and a shell (F9). F1 shows all commands. SQLite files open as tables, read only, here and in the window. Only the window has: live preview, language servers, pictures/PDF/media, PDF export, bundles and managing plugins.
 
 | Shortcut | |
 |---|---|
@@ -201,4 +205,4 @@ A new language for citations: one entry in `symbols.py` and `uv add --project ba
 
 ## Not included yet
 
-Android, installers, resolving conflicts in the app.
+Android, resolving conflicts in the app.

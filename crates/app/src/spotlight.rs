@@ -45,7 +45,10 @@ fn blur(img: &egui::ColorImage) -> egui::ColorImage {
             let mut n = 0.0;
             for dy in 0..f {
                 for dx in 0..f {
-                    let (sx, sy) = ((x * f + dx).min(img.width() - 1), (y * f + dy).min(img.height() - 1));
+                    let (sx, sy) = (
+                        (x * f + dx).min(img.width() - 1),
+                        (y * f + dy).min(img.height() - 1),
+                    );
                     let p = src[sy * img.width() + sx];
                     sum[0] += f32::from(p.r());
                     sum[1] += f32::from(p.g());
@@ -64,7 +67,11 @@ fn blur(img: &egui::ColorImage) -> egui::ColorImage {
                     let mut sum = [0.0f32; 3];
                     let mut n = 0.0;
                     for d in -3i32..=3 {
-                        let (sx, sy) = if horizontal { (x as i32 + d, y as i32) } else { (x as i32, y as i32 + d) };
+                        let (sx, sy) = if horizontal {
+                            (x as i32 + d, y as i32)
+                        } else {
+                            (x as i32, y as i32 + d)
+                        };
                         if sx >= 0 && sy >= 0 && (sx as usize) < w && (sy as usize) < h {
                             let p = copy[sy as usize * w + sx as usize];
                             sum[0] += p[0];
@@ -78,7 +85,12 @@ fn blur(img: &egui::ColorImage) -> egui::ColorImage {
             }
         }
     }
-    egui::ColorImage::new([w, h], px.iter().map(|p| Color32::from_rgb(p[0] as u8, p[1] as u8, p[2] as u8)).collect())
+    egui::ColorImage::new(
+        [w, h],
+        px.iter()
+            .map(|p| Color32::from_rgb(p[0] as u8, p[1] as u8, p[2] as u8))
+            .collect(),
+    )
 }
 
 impl Gui {
@@ -88,10 +100,24 @@ impl Gui {
             let typed = i.events.iter().any(|e| match e {
                 egui::Event::Text(_) => true,
                 // The Shift key itself is a key event on real keyboards.
-                egui::Event::Key { key, pressed: true, .. } => !matches!(key, Key::ShiftLeft | Key::ShiftRight | Key::AltLeft | Key::AltRight | Key::ControlLeft | Key::ControlRight),
+                egui::Event::Key {
+                    key, pressed: true, ..
+                } => !matches!(
+                    key,
+                    Key::ShiftLeft
+                        | Key::ShiftRight
+                        | Key::AltLeft
+                        | Key::AltRight
+                        | Key::ControlLeft
+                        | Key::ControlRight
+                ),
                 _ => false,
             });
-            (i.time, i.modifiers.shift && !i.modifiers.command && !i.modifiers.alt, typed)
+            (
+                i.time,
+                i.modifiers.shift && !i.modifiers.command && !i.modifiers.alt,
+                typed,
+            )
         });
         if typed {
             self.shift_at = None;
@@ -161,9 +187,13 @@ impl Gui {
     }
 
     pub fn spotlight(&mut self, ctx: &egui::Context) {
-        let Some(mut spot) = self.spot.take() else { return };
+        let Some(mut spot) = self.spot.take() else {
+            return;
+        };
         let now = ctx.input(|i| i.time);
-        if spot.blur.is_none() && let Ok(img) = spot.blur_rx.try_recv() {
+        if spot.blur.is_none()
+            && let Ok(img) = spot.blur_rx.try_recv()
+        {
             spot.blur = Some(ctx.load_texture("spotlight-blur", img, egui::TextureOptions::LINEAR));
             spot.blur_at = now;
         }
@@ -220,23 +250,42 @@ impl Gui {
                 let backdrop = ui.allocate_rect(screen, Sense::click());
                 let painter = ui.painter();
                 if let Some(tex) = &spot.blur {
-                    painter.image(tex.id(), screen, egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE.gamma_multiply(a));
+                    painter.image(
+                        tex.id(),
+                        screen,
+                        egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                        Color32::WHITE.gamma_multiply(a),
+                    );
                 }
                 painter.rect_filled(screen, 0.0, Color32::from_black_alpha((70.0 * a) as u8));
                 let width = (screen.width() - 48.0).clamp(320.0, 680.0);
                 let top = screen.top() + (screen.height() * 0.13).min(140.0) + (1.0 - a) * 14.0;
-                let rect = egui::Rect::from_min_size(pos2(screen.center().x - width / 2.0, top), vec2(width, 10.0));
+                let rect = egui::Rect::from_min_size(
+                    pos2(screen.center().x - width / 2.0, top),
+                    vec2(width, 10.0),
+                );
                 ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
                     ui.set_opacity(a);
                     let frame = egui::Frame::new()
                         .fill(c::overlay())
                         .corner_radius(radius(24.0))
                         .stroke(egui::Stroke::new(1.0, c::outline_variant()))
-                        .shadow(egui::epaint::Shadow { offset: [0, 10], blur: 40, spread: 0, color: Color32::from_black_alpha(110) })
+                        .shadow(egui::epaint::Shadow {
+                            offset: [0, 10],
+                            blur: 40,
+                            spread: 0,
+                            color: Color32::from_black_alpha(110),
+                        })
                         .inner_margin(egui::Margin::same(14));
                     let card = frame.show(ui, |ui| {
                         ui.set_width(width - 28.0);
-                        let field = widgets::text_field(ui, &mut spot.query, "Search notes and code", icons::SEARCH, "spotlight-input");
+                        let field = widgets::text_field(
+                            ui,
+                            &mut spot.query,
+                            "Search notes and code",
+                            icons::SEARCH,
+                            "spotlight-input",
+                        );
                         if spot.closing.is_none() {
                             field.request_focus();
                         }
@@ -257,48 +306,115 @@ impl Gui {
                             ui.add_space(4.0);
                             return;
                         }
-                        egui::ScrollArea::vertical().max_height((screen.height() * 0.6).min(460.0)).auto_shrink([false, true]).show(ui, |ui| {
-                            ui.spacing_mut().item_spacing.y = 2.0;
-                            for (i, hit) in spot.hits.iter().enumerate() {
-                                let name_only = hit.line == 0;
-                                let h = if name_only { 34.0 } else { 50.0 };
-                                let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::click());
-                                let selected = i == spot.selected;
-                                if selected {
-                                    ui.painter().rect_filled(r, radius(12.0), c::secondary_container());
-                                    ui.scroll_to_rect(r, None);
-                                } else if resp.hovered() {
-                                    ui.painter().rect_filled(r, radius(12.0), c::on_surface().gamma_multiply(0.07));
-                                }
-                                let fg = if selected { c::on_secondary_container() } else { c::on_surface() };
-                                let muted = if selected { c::on_secondary_container().gamma_multiply(0.8) } else { c::on_surface_variant() };
-                                let icon = if hit.repo.is_some() { icons::DATA_OBJECT } else { icons::DESCRIPTION };
-                                let y = if name_only { r.center().y } else { r.top() + 17.0 };
-                                ui.painter().text(pos2(r.left() + 20.0, y), egui::Align2::CENTER_CENTER, icon, icon_font(false, 18.0), muted);
-                                let title = match &hit.repo {
-                                    Some(repo) if hit.line > 0 => format!("{repo}:{}:{}", hit.path, hit.line),
-                                    Some(repo) => format!("{repo}:{}", hit.path),
-                                    None if hit.line > 0 => format!("{}:{}", hit.path, hit.line),
-                                    None => hit.path.clone(),
-                                };
-                                let mut job = egui::text::LayoutJob::simple_singleline(title, FontId::new(13.5, semibold()), fg);
-                                job.wrap = egui::text::TextWrapping::truncate_at_width(r.width() - 52.0);
-                                let g = ui.painter().layout_job(job);
-                                ui.painter().galley(pos2(r.left() + 38.0, y - g.size().y / 2.0), g, fg);
-                                if !name_only {
-                                    let mut job = egui::text::LayoutJob::simple_singleline(hit.text.clone(), FontId::new(12.5, egui::FontFamily::Proportional), muted);
-                                    job.wrap = egui::text::TextWrapping::truncate_at_width(r.width() - 52.0);
+                        egui::ScrollArea::vertical()
+                            .max_height((screen.height() * 0.6).min(460.0))
+                            .auto_shrink([false, true])
+                            .show(ui, |ui| {
+                                ui.spacing_mut().item_spacing.y = 2.0;
+                                for (i, hit) in spot.hits.iter().enumerate() {
+                                    let name_only = hit.line == 0;
+                                    let h = if name_only { 34.0 } else { 50.0 };
+                                    let (r, resp) = ui.allocate_exact_size(
+                                        vec2(ui.available_width(), h),
+                                        Sense::click(),
+                                    );
+                                    let selected = i == spot.selected;
+                                    if selected {
+                                        ui.painter().rect_filled(
+                                            r,
+                                            radius(12.0),
+                                            c::secondary_container(),
+                                        );
+                                        ui.scroll_to_rect(r, None);
+                                    } else if resp.hovered() {
+                                        ui.painter().rect_filled(
+                                            r,
+                                            radius(12.0),
+                                            c::on_surface().gamma_multiply(0.07),
+                                        );
+                                    }
+                                    let fg = if selected {
+                                        c::on_secondary_container()
+                                    } else {
+                                        c::on_surface()
+                                    };
+                                    let muted = if selected {
+                                        c::on_secondary_container().gamma_multiply(0.8)
+                                    } else {
+                                        c::on_surface_variant()
+                                    };
+                                    let icon = if hit.repo.is_some() {
+                                        icons::DATA_OBJECT
+                                    } else {
+                                        icons::DESCRIPTION
+                                    };
+                                    let y = if name_only {
+                                        r.center().y
+                                    } else {
+                                        r.top() + 17.0
+                                    };
+                                    ui.painter().text(
+                                        pos2(r.left() + 20.0, y),
+                                        egui::Align2::CENTER_CENTER,
+                                        icon,
+                                        icon_font(false, 18.0),
+                                        muted,
+                                    );
+                                    let title = match &hit.repo {
+                                        Some(repo) if hit.line > 0 => {
+                                            format!("{repo}:{}:{}", hit.path, hit.line)
+                                        }
+                                        Some(repo) => format!("{repo}:{}", hit.path),
+                                        None if hit.line > 0 => {
+                                            format!("{}:{}", hit.path, hit.line)
+                                        }
+                                        None => hit.path.clone(),
+                                    };
+                                    let mut job = egui::text::LayoutJob::simple_singleline(
+                                        title,
+                                        FontId::new(13.5, semibold()),
+                                        fg,
+                                    );
+                                    job.wrap = egui::text::TextWrapping::truncate_at_width(
+                                        r.width() - 52.0,
+                                    );
                                     let g = ui.painter().layout_job(job);
-                                    ui.painter().galley(pos2(r.left() + 38.0, r.top() + 29.0), g, muted);
+                                    ui.painter().galley(
+                                        pos2(r.left() + 38.0, y - g.size().y / 2.0),
+                                        g,
+                                        fg,
+                                    );
+                                    if !name_only {
+                                        let mut job = egui::text::LayoutJob::simple_singleline(
+                                            hit.text.clone(),
+                                            FontId::new(12.5, egui::FontFamily::Proportional),
+                                            muted,
+                                        );
+                                        job.wrap = egui::text::TextWrapping::truncate_at_width(
+                                            r.width() - 52.0,
+                                        );
+                                        let g = ui.painter().layout_job(job);
+                                        ui.painter().galley(
+                                            pos2(r.left() + 38.0, r.top() + 29.0),
+                                            g,
+                                            muted,
+                                        );
+                                    }
+                                    if resp
+                                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                                        .clicked()
+                                    {
+                                        open = Some(i);
+                                    }
                                 }
-                                if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-                                    open = Some(i);
-                                }
-                            }
-                        });
+                            });
                     });
                     // Clicks inside the card must not count as clicks on the backdrop.
-                    if backdrop.clicked() && ui.input(|i| i.pointer.interact_pos()).is_some_and(|p| !card.response.rect.contains(p)) {
+                    if backdrop.clicked()
+                        && ui
+                            .input(|i| i.pointer.interact_pos())
+                            .is_some_and(|p| !card.response.rect.contains(p))
+                    {
                         close = true;
                     }
                 });
@@ -306,7 +422,12 @@ impl Gui {
         if let Some(i) = open
             && let Some(hit) = spot.hits.get(i)
         {
-            let hit = Hit { repo: hit.repo.clone(), path: hit.path.clone(), line: hit.line, text: String::new() };
+            let hit = Hit {
+                repo: hit.repo.clone(),
+                path: hit.path.clone(),
+                line: hit.line,
+                text: String::new(),
+            };
             self.open_hit(&hit);
             close = true;
         }

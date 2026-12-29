@@ -33,7 +33,7 @@ A faulty plugin is reported and skipped.
 1. `uv add --project backend tree-sitter-<language>`
 2. One line in `GRAMMARS`, in the file `symbols.py`:
 
-![[probook:backend/probook/symbols.py#L11-L28]]
+![[probook:backend/probook/symbols.py#L12-L29]]
 
 3. If definitions have other names in the syntax tree than so far, extend `DEFINITIONS`.
 4. Check with `probook symbols FILE`.

@@ -4,15 +4,22 @@ use crate::icons;
 use crate::intro::{self, Outcome};
 use crate::theme::{c, icon_font, radius, semibold};
 use crate::widgets::{self, Kind};
-use eframe::egui::{self, Align, FontId, Frame, Key, Layout, Margin, Modifiers, RichText, Sense, pos2, vec2};
-use serde_json::{json, Value};
+use eframe::egui::{
+    self, Align, FontId, Frame, Key, Layout, Margin, Modifiers, RichText, Sense, pos2, vec2,
+};
+use serde_json::{Value, json};
 
 fn text<'a>(v: &'a Value, key: &str) -> &'a str {
     v[key].as_str().unwrap_or_default()
 }
 
 fn code_view(ui: &mut egui::Ui, code: &str, lang: &str) {
-    let job = crate::syntax::code_job(code, lang, crate::settings::code_size() - 0.5, ui.available_width());
+    let job = crate::syntax::code_job(
+        code,
+        lang,
+        crate::settings::code_size() - 0.5,
+        ui.available_width(),
+    );
     ui.add(egui::Label::new(job).wrap());
 }
 
@@ -24,12 +31,25 @@ pub(crate) fn code_block(ui: &mut egui::Ui, code: &str, lang: &str) {
     });
 }
 
-pub(crate) fn banner(ui: &mut egui::Ui, bg: egui::Color32, fg: egui::Color32, icon: char, message: &str, action: impl FnOnce(&mut egui::Ui)) {
+pub(crate) fn banner(
+    ui: &mut egui::Ui,
+    bg: egui::Color32,
+    fg: egui::Color32,
+    icon: char,
+    message: &str,
+    action: impl FnOnce(&mut egui::Ui),
+) {
     widgets::card(bg, 16.0, 12).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
             let (r, _) = ui.allocate_exact_size(vec2(24.0, 24.0), Sense::hover());
-            ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, icon, icon_font(true, 22.0), fg);
+            ui.painter().text(
+                r.center(),
+                egui::Align2::CENTER_CENTER,
+                icon,
+                icon_font(true, 22.0),
+                fg,
+            );
             ui.add(egui::Label::new(RichText::new(message).color(fg)).wrap());
             ui.with_layout(Layout::right_to_left(Align::Center), action);
         });
@@ -42,7 +62,11 @@ impl Gui {
         match self.screen {
             Screen::Splash => {
                 if intro::splash(ui, now) {
-                    self.screen = if self.opened { Screen::Main } else { Screen::Onboarding };
+                    self.screen = if self.opened {
+                        Screen::Main
+                    } else {
+                        Screen::Onboarding
+                    };
                 }
             }
             Screen::Onboarding => {
@@ -67,18 +91,34 @@ impl Gui {
             .exact_size(60.0)
             .resizable(false)
             .show_separator_line(false)
-            .frame(Frame::new().fill(c::surface()).inner_margin(Margin { left: 10, right: 4, top: 12, bottom: 12 }))
+            .frame(Frame::new().fill(c::surface()).inner_margin(Margin {
+                left: 10,
+                right: 4,
+                top: 12,
+                bottom: 12,
+            }))
             .show(ui, |ui| self.ribbon(ui));
         let left = ui.available_rect_before_wrap();
         self.sidebar_panel(ui);
-        let sidebar = egui::Rect::from_min_max(left.min, egui::pos2(ui.available_rect_before_wrap().left(), left.bottom()));
+        let sidebar = egui::Rect::from_min_max(
+            left.min,
+            egui::pos2(ui.available_rect_before_wrap().left(), left.bottom()),
+        );
         egui::CentralPanel::default()
-            .frame(Frame::new().fill(c::surface()).inner_margin(Margin { left: 0, right: 12, top: 12, bottom: 12 }))
+            .frame(Frame::new().fill(c::surface()).inner_margin(Margin {
+                left: 0,
+                right: 12,
+                top: 12,
+                bottom: 12,
+            }))
             .show(ui, |ui| {
                 if self.backend_down {
                     let rect = ui.available_rect_before_wrap();
-                    ui.painter().rect_filled(rect, radius(28.0), c::container_low());
-                    ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| self.backend_error(ui));
+                    ui.painter()
+                        .rect_filled(rect, radius(28.0), c::container_low());
+                    ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
+                        self.backend_error(ui)
+                    });
                 } else {
                     self.workspace(ui);
                 }
@@ -99,7 +139,11 @@ impl Gui {
             self.toast = std::mem::take(&mut self.status);
             self.toast_at = now;
         }
-        let time = if self.toast.starts_with("Error") { 9.0 } else { 4.5 };
+        let time = if self.toast.starts_with("Error") {
+            9.0
+        } else {
+            4.5
+        };
         let visible = !self.toast.is_empty() && now - self.toast_at < time;
         if visible {
             ctx.request_repaint_after(std::time::Duration::from_millis(250));
@@ -108,7 +152,11 @@ impl Gui {
     }
 
     fn shortcuts(&mut self, ui: &mut egui::Ui) {
-        if self.dialog.is_some() || self.files.dialog.is_some() || self.lsp.picker.is_some() || self.lsp.plan.is_some() {
+        if self.dialog.is_some()
+            || self.files.dialog.is_some()
+            || self.lsp.picker.is_some()
+            || self.lsp.plan.is_some()
+        {
             return;
         }
         let hit = |ui: &egui::Ui, key| ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, key));
@@ -120,7 +168,10 @@ impl Gui {
             }
         }
         if hit(ui, Key::P) || hit(ui, Key::O) {
-            self.dialog = Some(Dialog::Switcher { query: String::new(), selected: 0 });
+            self.dialog = Some(Dialog::Switcher {
+                query: String::new(),
+                selected: 0,
+            });
         }
         if let Some(Doc::Note(n)) = self.active_doc()
             && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::F2))
@@ -130,8 +181,18 @@ impl Gui {
         if hit(ui, Key::F)
             && let Some(doc @ (Doc::File { .. } | Doc::External(_))) = self.active_doc()
         {
-            let query = self.find.as_ref().map(|f| f.query.clone()).unwrap_or_default();
-            self.find = Some(crate::app::Find { doc, query, current: 0, goto: true, focus: true });
+            let query = self
+                .find
+                .as_ref()
+                .map(|f| f.query.clone())
+                .unwrap_or_default();
+            self.find = Some(crate::app::Find {
+                doc,
+                query,
+                current: 0,
+                goto: true,
+                focus: true,
+            });
         }
         if hit(ui, Key::N) {
             self.quick_note("");
@@ -165,55 +226,139 @@ impl Gui {
     }
 
     /// Centered illustration, headline, text and actions.
-    pub(crate) fn message_state(&mut self, ui: &mut egui::Ui, icon: char, title: &str, body: &str, retry: bool) {
+    pub(crate) fn message_state(
+        &mut self,
+        ui: &mut egui::Ui,
+        icon: char,
+        title: &str,
+        body: &str,
+        retry: bool,
+    ) {
         let rect = ui.max_rect();
         let t = ui.ctx().input(|i| i.time) as f32;
-        let (bg, fg) = if retry { (c::error_container(), c::on_error_container()) } else { (c::primary_container(), c::on_primary_container()) };
+        let (bg, fg) = if retry {
+            (c::error_container(), c::on_error_container())
+        } else {
+            (c::primary_container(), c::on_primary_container())
+        };
         let center = pos2(rect.center().x, rect.center().y - 90.0);
         widgets::blob(ui.painter(), center, 62.0, 8.0, 0.07, t * 0.15, bg);
-        ui.painter().text(center, egui::Align2::CENTER_CENTER, icon, icon_font(true, 56.0), fg);
-        ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
-        let body_rect = egui::Rect::from_min_size(pos2(rect.center().x - 230.0, center.y + 90.0), vec2(460.0, 200.0));
-        ui.scope_builder(egui::UiBuilder::new().max_rect(body_rect).layout(Layout::top_down(Align::Center)), |ui| {
-            ui.label(RichText::new(title).font(FontId::new(24.0, semibold())));
-            ui.add(egui::Label::new(RichText::new(body).color(c::on_surface_variant())).halign(Align::Center));
-            ui.add_space(14.0);
-            if retry {
-                widgets::center_row(ui, "retry", |ui| {
-                    if widgets::button(ui, "Try again", Some(icons::REFRESH), Kind::Filled).clicked() {
-                        self.restart_backend();
-                    }
-                });
-            } else {
-                widgets::center_row(ui, "empty", |ui| {
-                    if widgets::button(ui, "New note", Some(icons::NOTE_ADD), Kind::Filled).clicked() {
-                        self.quick_note("");
-                    }
-                    if widgets::button(ui, "Go to file", Some(icons::SEARCH), Kind::Tonal).clicked() {
-                        self.dialog = Some(Dialog::Switcher { query: String::new(), selected: 0 });
-                    }
-                });
-                ui.add_space(6.0);
-                ui.label(RichText::new("Ctrl+N new note, Ctrl+O go to file, Shift twice to search").size(12.5).color(c::outline()));
-            }
-        });
+        ui.painter().text(
+            center,
+            egui::Align2::CENTER_CENTER,
+            icon,
+            icon_font(true, 56.0),
+            fg,
+        );
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(33));
+        let body_rect = egui::Rect::from_min_size(
+            pos2(rect.center().x - 230.0, center.y + 90.0),
+            vec2(460.0, 200.0),
+        );
+        ui.scope_builder(
+            egui::UiBuilder::new()
+                .max_rect(body_rect)
+                .layout(Layout::top_down(Align::Center)),
+            |ui| {
+                ui.label(RichText::new(title).font(FontId::new(24.0, semibold())));
+                ui.add(
+                    egui::Label::new(RichText::new(body).color(c::on_surface_variant()))
+                        .halign(Align::Center),
+                );
+                ui.add_space(14.0);
+                if retry {
+                    widgets::center_row(ui, "retry", |ui| {
+                        if widgets::button(ui, "Try again", Some(icons::REFRESH), Kind::Filled)
+                            .clicked()
+                        {
+                            self.restart_backend();
+                        }
+                    });
+                } else {
+                    widgets::center_row(ui, "empty", |ui| {
+                        if widgets::button(ui, "New note", Some(icons::NOTE_ADD), Kind::Filled)
+                            .clicked()
+                        {
+                            self.quick_note("");
+                        }
+                        if widgets::button(ui, "Go to file", Some(icons::SEARCH), Kind::Tonal)
+                            .clicked()
+                        {
+                            self.dialog = Some(Dialog::Switcher {
+                                query: String::new(),
+                                selected: 0,
+                            });
+                        }
+                    });
+                    ui.add_space(6.0);
+                    ui.label(
+                        RichText::new("Ctrl+N new note, Ctrl+O go to file, Shift twice to search")
+                            .size(12.5)
+                            .color(c::outline()),
+                    );
+                }
+            },
+        );
     }
 
     /// Notes and repository files by name. True when something was opened.
-    fn switcher(&mut self, ui: &mut egui::Ui, query: &mut String, selected: &mut usize, enter: bool) -> bool {
+    fn switcher(
+        &mut self,
+        ui: &mut egui::Ui,
+        query: &mut String,
+        selected: &mut usize,
+        enter: bool,
+    ) -> bool {
         const SHOWN: usize = 9;
         widgets::dialog_title(ui, icons::SEARCH, "Go to file");
-        let field = widgets::text_field(ui, query, "Search notes and files", icons::SEARCH, "switcher");
+        let field = widgets::text_field(
+            ui,
+            query,
+            "Search notes and files",
+            icons::SEARCH,
+            "switcher",
+        );
         field.request_focus();
         let q = query.trim().to_lowercase();
-        let notes = self.notes.iter().filter(|n| n.to_lowercase().contains(&q)).map(|n| (n.clone(), Doc::Note(n.clone())));
+        let notes = self
+            .notes
+            .iter()
+            .filter(|n| n.to_lowercase().contains(&q))
+            .map(|n| (n.clone(), Doc::Note(n.clone())));
         let files = self.repos.iter().filter(|_| !q.is_empty()).flat_map(|r| {
             let repo = r["name"].as_str().unwrap_or_default();
-            r["files"].as_array().into_iter().flatten().filter_map(|f| f.as_str()).map(move |f| (format!("{repo}/{f}"), Doc::File { repo: repo.into(), path: f.into() }))
+            r["files"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|f| f.as_str())
+                .map(move |f| {
+                    (
+                        format!("{repo}/{f}"),
+                        Doc::File {
+                            repo: repo.into(),
+                            path: f.into(),
+                        },
+                    )
+                })
         });
-        let mut hits: Vec<(String, Doc)> = notes.take(200).chain(files.filter(|(l, _)| l.to_lowercase().contains(&q)).take(200)).collect();
+        let mut hits: Vec<(String, Doc)> = notes
+            .take(200)
+            .chain(
+                files
+                    .filter(|(l, _)| l.to_lowercase().contains(&q))
+                    .take(200),
+            )
+            .collect();
         // Matches in the name itself come before matches in a folder.
-        hits.sort_by_key(|(l, _)| !l.rsplit('/').next().unwrap_or(l).to_lowercase().contains(&q));
+        hits.sort_by_key(|(l, _)| {
+            !l.rsplit('/')
+                .next()
+                .unwrap_or(l)
+                .to_lowercase()
+                .contains(&q)
+        });
         hits.truncate(SHOWN);
         if field.changed() {
             *selected = 0;
@@ -232,8 +377,14 @@ impl Gui {
         }
         let mut done = false;
         for (i, (label, doc)) in hits.into_iter().enumerate() {
-            let icon = if matches!(doc, Doc::Note(_)) { icons::DESCRIPTION } else { icons::CODE };
-            if widgets::nav_row(ui, icon, &label, i == *selected, None).clicked() || (i == *selected && enter) {
+            let icon = if matches!(doc, Doc::Note(_)) {
+                icons::DESCRIPTION
+            } else {
+                icons::CODE
+            };
+            if widgets::nav_row(ui, icon, &label, i == *selected, None).clicked()
+                || (i == *selected && enter)
+            {
                 self.open(doc);
                 done = true;
             }
@@ -242,7 +393,14 @@ impl Gui {
     }
 
     /// Icon and color of a note or folder. True when the dialog is finished.
-    fn icon_picker(&mut self, ui: &mut egui::Ui, key: &str, label: &str, query: &mut String, color: &mut Option<[u8; 3]>) -> bool {
+    fn icon_picker(
+        &mut self,
+        ui: &mut egui::Ui,
+        key: &str,
+        label: &str,
+        query: &mut String,
+        color: &mut Option<[u8; 3]>,
+    ) -> bool {
         let mut done = false;
         widgets::dialog_title(ui, icons::PALETTE, &format!("Icon for {label}"));
         widgets::text_field(ui, query, "Search icons", icons::SEARCH, "icon-search");
@@ -257,9 +415,17 @@ impl Gui {
             }
             for rgb in c::SWATCHES {
                 let (rect, r) = ui.allocate_exact_size(vec2(26.0, 26.0), Sense::click());
-                ui.painter().circle_filled(rect.center(), 10.0, egui::Color32::from_rgb(rgb[0], rgb[1], rgb[2]));
+                ui.painter().circle_filled(
+                    rect.center(),
+                    10.0,
+                    egui::Color32::from_rgb(rgb[0], rgb[1], rgb[2]),
+                );
                 if new_color == Some(rgb) {
-                    ui.painter().circle_stroke(rect.center(), 13.0, egui::Stroke::new(2.0, c::on_surface()));
+                    ui.painter().circle_stroke(
+                        rect.center(),
+                        13.0,
+                        egui::Stroke::new(2.0, c::on_surface()),
+                    );
                 }
                 if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                     new_color = Some(rgb);
@@ -275,50 +441,92 @@ impl Gui {
         if new_color != *color {
             *color = new_color;
             if let Some(p) = &current {
-                self.config.set_icon(&vault, key, Some(crate::config::IconPick { name: p.name.clone(), color: new_color }));
-                self.config.save();
+                self.config.set_icon(
+                    &vault,
+                    key,
+                    Some(crate::config::IconPick {
+                        name: p.name.clone(),
+                        color: new_color,
+                    }),
+                );
+                self.save_config();
             }
         }
         let q = query.to_lowercase();
-        let shown: Vec<&(String, char)> = crate::lucide::all().iter().filter(|(n, _)| q.is_empty() || n.contains(&q)).collect();
+        let shown: Vec<&(String, char)> = crate::lucide::all()
+            .iter()
+            .filter(|(n, _)| q.is_empty() || n.contains(&q))
+            .collect();
         let per_row = 10;
-        let tint = color.map_or(c::on_surface(), |[r, g, b]| egui::Color32::from_rgb(r, g, b));
+        let tint = color.map_or(c::on_surface(), |[r, g, b]| {
+            egui::Color32::from_rgb(r, g, b)
+        });
         let mut picked: Option<String> = None;
         if shown.is_empty() {
             widgets::supporting(ui, "No icon matches.");
         }
-        egui::ScrollArea::vertical().max_height(320.0).auto_shrink([false, true]).show_rows(ui, 44.0, shown.len().div_ceil(per_row), |ui, rows| {
-            ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-            for row in rows {
-                ui.horizontal(|ui| {
-                    for (name, glyph) in shown.iter().skip(row * per_row).take(per_row) {
-                        let (rect, r) = ui.allocate_exact_size(vec2(48.0, 44.0), Sense::click());
-                        let here = current.as_ref().is_some_and(|p| &p.name == name);
-                        if here {
-                            ui.painter().rect_filled(rect.shrink(3.0), radius(10.0), c::secondary_container());
-                        } else if r.hovered() {
-                            ui.painter().rect_filled(rect.shrink(3.0), radius(10.0), c::on_surface().gamma_multiply(0.08));
+        egui::ScrollArea::vertical()
+            .max_height(320.0)
+            .auto_shrink([false, true])
+            .show_rows(ui, 44.0, shown.len().div_ceil(per_row), |ui, rows| {
+                ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+                for row in rows {
+                    ui.horizontal(|ui| {
+                        for (name, glyph) in shown.iter().skip(row * per_row).take(per_row) {
+                            let (rect, r) =
+                                ui.allocate_exact_size(vec2(48.0, 44.0), Sense::click());
+                            let here = current.as_ref().is_some_and(|p| &p.name == name);
+                            if here {
+                                ui.painter().rect_filled(
+                                    rect.shrink(3.0),
+                                    radius(10.0),
+                                    c::secondary_container(),
+                                );
+                            } else if r.hovered() {
+                                ui.painter().rect_filled(
+                                    rect.shrink(3.0),
+                                    radius(10.0),
+                                    c::on_surface().gamma_multiply(0.08),
+                                );
+                            }
+                            ui.painter().text(
+                                rect.center(),
+                                egui::Align2::CENTER_CENTER,
+                                *glyph,
+                                crate::lucide::font(21.0),
+                                tint,
+                            );
+                            if r.on_hover_text(name.as_str())
+                                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                                .clicked()
+                            {
+                                picked = Some(name.clone());
+                            }
                         }
-                        ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, *glyph, crate::lucide::font(21.0), tint);
-                        if r.on_hover_text(name.as_str()).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-                            picked = Some(name.clone());
-                        }
-                    }
-                });
-            }
-        });
+                    });
+                }
+            });
         if let Some(name) = picked {
-            self.config.set_icon(&vault, key, Some(crate::config::IconPick { name, color: *color }));
-            self.config.save();
+            self.config.set_icon(
+                &vault,
+                key,
+                Some(crate::config::IconPick {
+                    name,
+                    color: *color,
+                }),
+            );
+            self.save_config();
             done = true;
         }
         widgets::dialog_actions(ui, |ui| {
             if widgets::button(ui, "Close", None, Kind::Text).clicked() {
                 done = true;
             }
-            if current.is_some() && widgets::button(ui, "Remove icon", Some(icons::DELETE), Kind::Tonal).clicked() {
+            if current.is_some()
+                && widgets::button(ui, "Remove icon", Some(icons::DELETE), Kind::Tonal).clicked()
+            {
                 self.config.set_icon(&vault, key, None);
-                self.config.save();
+                self.save_config();
                 done = true;
             }
         });
@@ -326,13 +534,20 @@ impl Gui {
     }
 
     fn dialogs(&mut self, ctx: &egui::Context) {
-        let Some(mut dialog) = self.dialog.take() else { return };
+        let Some(mut dialog) = self.dialog.take() else {
+            return;
+        };
         let mut done = false;
         let frame = Frame::new()
             .fill(c::overlay())
             .corner_radius(radius(28.0))
             .inner_margin(Margin::same(24))
-            .shadow(egui::Shadow { offset: [0, 8], blur: 32, spread: 0, color: egui::Color32::from_black_alpha(120) });
+            .shadow(egui::Shadow {
+                offset: [0, 8],
+                blur: 32,
+                spread: 0,
+                color: egui::Color32::from_black_alpha(120),
+            });
         let modal = egui::Modal::new(egui::Id::unique("dialog")).frame(frame).backdrop_color(c::SCRIM).show(ctx, |ui| {
             ui.set_width(500.0);
             let enter = ui.input(|i| i.key_pressed(Key::Enter));
@@ -535,4 +750,3 @@ impl Gui {
         }
     }
 }
-

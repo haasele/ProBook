@@ -55,27 +55,56 @@ pub struct Player {
 fn input(cmd: &mut Command, file: &Path) {
     let mut name = std::ffi::OsString::from("file:");
     name.push(file);
-    cmd.args(["-protocol_whitelist", "file"]).arg("-i").arg(name);
+    cmd.args(["-protocol_whitelist", "file"])
+        .arg("-i")
+        .arg(name);
 }
 
 fn probe(file: &Path) -> Result<Info, String> {
-    let mut cmd = Command::new("ffprobe");
-    cmd.args(["-v", "error", "-show_entries", "format=duration:stream=codec_type,width,height:stream_disposition=attached_pic", "-of", "json"]);
+    let mut cmd = crate::platform::command("ffprobe");
+    cmd.args([
+        "-v",
+        "error",
+        "-show_entries",
+        "format=duration:stream=codec_type,width,height:stream_disposition=attached_pic",
+        "-of",
+        "json",
+    ]);
     input(&mut cmd, file);
-    let out = cmd.stdin(Stdio::null()).output().map_err(|e| format!("ffmpeg is needed to play this file ({e})"))?;
+    let out = cmd
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("ffmpeg is needed to play this file ({e})"))?;
     if !out.status.success() {
-        return Err(String::from_utf8_lossy(&out.stderr).trim().lines().next().unwrap_or("this file can't be played").to_string());
+        return Err(String::from_utf8_lossy(&out.stderr)
+            .trim()
+            .lines()
+            .next()
+            .unwrap_or("this file can't be played")
+            .to_string());
     }
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).map_err(|e| e.to_string())?;
     let streams = v["streams"].as_array().cloned().unwrap_or_default();
     // Cover pictures of songs are not videos.
-    let video = streams.iter().find(|s| s["codec_type"] == "video" && s["disposition"]["attached_pic"].as_u64() != Some(1));
-    let size = video.and_then(|s| Some((s["width"].as_u64()? as u32, s["height"].as_u64()? as u32))).filter(|(w, h)| *w > 0 && *h > 0).map(|(w, h)| fit(w, h));
+    let video = streams.iter().find(|s| {
+        s["codec_type"] == "video" && s["disposition"]["attached_pic"].as_u64() != Some(1)
+    });
+    let size = video
+        .and_then(|s| Some((s["width"].as_u64()? as u32, s["height"].as_u64()? as u32)))
+        .filter(|(w, h)| *w > 0 && *h > 0)
+        .map(|(w, h)| fit(w, h));
     let sound = streams.iter().any(|s| s["codec_type"] == "audio");
     if size.is_none() && !sound {
         return Err("this file has neither sound nor pictures".into());
     }
-    Ok(Info { duration: v["format"]["duration"].as_str().and_then(|d| d.parse().ok()).unwrap_or(0.0), size, sound })
+    Ok(Info {
+        duration: v["format"]["duration"]
+            .as_str()
+            .and_then(|d| d.parse().ok())
+            .unwrap_or(0.0),
+        size,
+        sound,
+    })
 }
 
 /// Even picture size, at most `MAX_WIDTH` wide.
@@ -87,7 +116,11 @@ fn fit(w: u32, h: u32) -> (u32, u32) {
 
 pub fn clock(seconds: f64) -> String {
     let s = seconds.max(0.0) as u64;
-    if s >= 3600 { format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60) } else { format!("{}:{:02}", s / 60, s % 60) }
+    if s >= 3600 {
+        format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
+    } else {
+        format!("{}:{:02}", s / 60, s % 60)
+    }
 }
 
 impl Player {
@@ -98,16 +131,35 @@ impl Player {
             let _ = tx.send(probe(&path));
             ctx.request_repaint();
         });
-        Player { file: file.to_path_buf(), probe: Some(rx), info: None, base: 0.0, since: None, pictures: None, sound: None, texture: None, volume: 0.8, seeking: None, seen: Instant::now() }
+        Player {
+            file: file.to_path_buf(),
+            probe: Some(rx),
+            info: None,
+            base: 0.0,
+            since: None,
+            pictures: None,
+            sound: None,
+            texture: None,
+            volume: 0.8,
+            seeking: None,
+            seen: Instant::now(),
+        }
     }
 
     fn duration(&self) -> f64 {
-        self.info.as_ref().and_then(|i| i.as_ref().ok()).map_or(0.0, |i| i.duration)
+        self.info
+            .as_ref()
+            .and_then(|i| i.as_ref().ok())
+            .map_or(0.0, |i| i.duration)
     }
 
     pub fn position(&self) -> f64 {
         let p = self.base + self.since.map_or(0.0, |s| s.elapsed().as_secs_f64());
-        if self.duration() > 0.0 { p.min(self.duration()) } else { p }
+        if self.duration() > 0.0 {
+            p.min(self.duration())
+        } else {
+            p
+        }
     }
 
     pub fn playing(&self) -> bool {
@@ -116,14 +168,44 @@ impl Player {
 
     fn decode(&mut self, ctx: &egui::Context, from: f64) {
         self.pictures = None;
-        let Some(Ok(Info { size: Some((w, h)), .. })) = &self.info else { return };
+        let Some(Ok(Info {
+            size: Some((w, h)), ..
+        })) = &self.info
+        else {
+            return;
+        };
         let bytes = *w as usize * *h as usize * 3;
-        let mut cmd = Command::new("ffmpeg");
-        cmd.args(["-nostdin", "-loglevel", "error", "-ss", &format!("{from:.3}")]);
+        let mut cmd = crate::platform::command("ffmpeg");
+        cmd.args([
+            "-nostdin",
+            "-loglevel",
+            "error",
+            "-ss",
+            &format!("{from:.3}"),
+        ]);
         input(&mut cmd, &self.file);
-        cmd.args(["-an", "-sn", "-vf", &format!("fps={FPS},scale={w}:{h}"), "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"]);
-        let Ok(mut child) = cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn() else { return };
-        let Some(mut out) = child.stdout.take() else { return };
+        cmd.args([
+            "-an",
+            "-sn",
+            "-vf",
+            &format!("fps={FPS},scale={w}:{h}"),
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "rgb24",
+            "pipe:1",
+        ]);
+        let Ok(mut child) = cmd
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+        else {
+            return;
+        };
+        let Some(mut out) = child.stdout.take() else {
+            return;
+        };
         // A short queue: ffmpeg waits until the pictures are shown.
         let (tx, frames) = sync_channel(4);
         let ctx = ctx.clone();
@@ -136,7 +218,12 @@ impl Player {
                 ctx.request_repaint();
             }
         });
-        self.pictures = Some(Pictures { _process: Owned(child), frames, next: from, ended: false });
+        self.pictures = Some(Pictures {
+            _process: Owned(child),
+            frames,
+            next: from,
+            ended: false,
+        });
     }
 
     pub fn play(&mut self, ctx: &egui::Context) {
@@ -146,10 +233,26 @@ impl Player {
         }
         let from = self.base;
         if info.sound {
-            let mut cmd = Command::new("ffplay");
-            cmd.args(["-nodisp", "-autoexit", "-vn", "-loglevel", "quiet", "-ss", &format!("{from:.3}"), "-volume", &((self.volume * 100.0) as u32).to_string()]);
+            let mut cmd = crate::platform::command("ffplay");
+            cmd.args([
+                "-nodisp",
+                "-autoexit",
+                "-vn",
+                "-loglevel",
+                "quiet",
+                "-ss",
+                &format!("{from:.3}"),
+                "-volume",
+                &((self.volume * 100.0) as u32).to_string(),
+            ]);
             input(&mut cmd, &self.file);
-            self.sound = cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().ok().map(Owned);
+            self.sound = cmd
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .ok()
+                .map(Owned);
         }
         self.decode(ctx, from);
         self.since = Some(Instant::now());
@@ -214,7 +317,10 @@ impl Player {
             let image = egui::ColorImage::from_rgb([w as usize, h as usize], &rgb);
             match &mut self.texture {
                 Some(t) => t.set(image, egui::TextureOptions::LINEAR),
-                None => self.texture = Some(ctx.load_texture("video", image, egui::TextureOptions::LINEAR)),
+                None => {
+                    self.texture =
+                        Some(ctx.load_texture("video", image, egui::TextureOptions::LINEAR))
+                }
             }
             if !playing {
                 self.pictures = None;
@@ -225,7 +331,11 @@ impl Player {
                 self.pause();
                 self.base = self.duration();
             }
-            ctx.request_repaint_after(std::time::Duration::from_millis(if size.is_some() { 16 } else { 100 }));
+            ctx.request_repaint_after(std::time::Duration::from_millis(if size.is_some() {
+                16
+            } else {
+                100
+            }));
         }
     }
 
@@ -251,51 +361,106 @@ impl Player {
             let k = (stage.width() / s.x).min(stage.height() / s.y).min(2.0);
             let rect = egui::Rect::from_center_size(stage.center(), s * k);
             ui.painter().rect_filled(rect, 0.0, Color32::BLACK);
-            egui::Image::new((t.id(), s)).corner_radius(radius(10.0)).paint_at(ui, rect);
-            toggle = ui.interact(rect, ui.scope_id().with("stage"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand).clicked();
+            egui::Image::new((t.id(), s))
+                .corner_radius(radius(10.0))
+                .paint_at(ui, rect);
+            toggle = ui
+                .interact(rect, ui.scope_id().with("stage"), Sense::click())
+                .on_hover_cursor(CursorIcon::PointingHand)
+                .clicked();
         } else {
             let center = stage.center();
-            ui.painter().circle_filled(center, 58.0, c::secondary_container());
-            ui.painter().text(center, Align2::CENTER_CENTER, crate::lucide::glyph("music").unwrap_or(' '), crate::lucide::font(46.0), c::on_secondary_container());
-            ui.painter().text(center + vec2(0.0, 84.0), Align2::CENTER_CENTER, name, FontId::new(16.0, crate::theme::semibold()), c::on_surface());
+            ui.painter()
+                .circle_filled(center, 58.0, c::secondary_container());
+            ui.painter().text(
+                center,
+                Align2::CENTER_CENTER,
+                crate::lucide::glyph("music").unwrap_or(' '),
+                crate::lucide::font(46.0),
+                c::on_secondary_container(),
+            );
+            ui.painter().text(
+                center + vec2(0.0, 84.0),
+                Align2::CENTER_CENTER,
+                name,
+                FontId::new(16.0, crate::theme::semibold()),
+                c::on_surface(),
+            );
         }
         let bar = egui::Rect::from_min_max(area.max - vec2(area.width(), controls - 8.0), area.max);
         let mut seek = None;
-        ui.scope_builder(egui::UiBuilder::new().max_rect(bar).layout(egui::Layout::left_to_right(egui::Align::Center)), |ui| {
-            let (r, resp) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::click());
-            ui.painter().circle_filled(r.center(), 20.0, c::primary());
-            if self.playing() {
-                ui.painter().text(r.center(), Align2::CENTER_CENTER, crate::lucide::glyph("pause").unwrap_or('‖'), crate::lucide::font(18.0), c::on_primary());
-            } else {
-                ui.painter().text(r.center(), Align2::CENTER_CENTER, icons::PLAY_ARROW, icon_font(true, 24.0), c::on_primary());
-            }
-            toggle |= resp.on_hover_cursor(CursorIcon::PointingHand).on_hover_text(if self.playing() { "Pause (Space)" } else { "Play (Space)" }).clicked();
-            ui.add_space(8.0);
-            let mut at = self.seeking.unwrap_or_else(|| self.position());
-            ui.label(RichText::new(clock(at)).monospace().size(12.5));
-            ui.spacing_mut().slider_width = (ui.available_width() - 210.0).max(60.0);
-            let s = ui.add(egui::Slider::new(&mut at, 0.0..=self.duration().max(0.1)).show_value(false));
-            if s.dragged() {
-                self.seeking = Some(at);
-            } else if s.drag_stopped() || s.changed() {
-                self.seeking = None;
-                seek = Some(at);
-            }
-            ui.label(RichText::new(clock(self.duration())).monospace().size(12.5).color(c::on_surface_variant()));
-            ui.spacing_mut().slider_width = 80.0;
-            let v = ui.add(egui::Slider::new(&mut self.volume, 0.0..=1.0).show_value(false)).on_hover_text("Volume");
-            // ffplay takes the volume only at its start.
-            if v.drag_stopped() && self.playing() {
-                seek = Some(self.position());
-            }
-        });
+        ui.scope_builder(
+            egui::UiBuilder::new()
+                .max_rect(bar)
+                .layout(egui::Layout::left_to_right(egui::Align::Center)),
+            |ui| {
+                let (r, resp) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::click());
+                ui.painter().circle_filled(r.center(), 20.0, c::primary());
+                if self.playing() {
+                    ui.painter().text(
+                        r.center(),
+                        Align2::CENTER_CENTER,
+                        crate::lucide::glyph("pause").unwrap_or('‖'),
+                        crate::lucide::font(18.0),
+                        c::on_primary(),
+                    );
+                } else {
+                    ui.painter().text(
+                        r.center(),
+                        Align2::CENTER_CENTER,
+                        icons::PLAY_ARROW,
+                        icon_font(true, 24.0),
+                        c::on_primary(),
+                    );
+                }
+                toggle |= resp
+                    .on_hover_cursor(CursorIcon::PointingHand)
+                    .on_hover_text(if self.playing() {
+                        "Pause (Space)"
+                    } else {
+                        "Play (Space)"
+                    })
+                    .clicked();
+                ui.add_space(8.0);
+                let mut at = self.seeking.unwrap_or_else(|| self.position());
+                ui.label(RichText::new(clock(at)).monospace().size(12.5));
+                ui.spacing_mut().slider_width = (ui.available_width() - 210.0).max(60.0);
+                let s = ui.add(
+                    egui::Slider::new(&mut at, 0.0..=self.duration().max(0.1)).show_value(false),
+                );
+                if s.dragged() {
+                    self.seeking = Some(at);
+                } else if s.drag_stopped() || s.changed() {
+                    self.seeking = None;
+                    seek = Some(at);
+                }
+                ui.label(
+                    RichText::new(clock(self.duration()))
+                        .monospace()
+                        .size(12.5)
+                        .color(c::on_surface_variant()),
+                );
+                ui.spacing_mut().slider_width = 80.0;
+                let v = ui
+                    .add(egui::Slider::new(&mut self.volume, 0.0..=1.0).show_value(false))
+                    .on_hover_text("Volume");
+                // ffplay takes the volume only at its start.
+                if v.drag_stopped() && self.playing() {
+                    seek = Some(self.position());
+                }
+            },
+        );
         if ui.ctx().memory(|m| m.focused().is_none()) {
             toggle |= ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Space));
         }
         if let Some(t) = seek {
             self.seek(&ctx, t);
         } else if toggle {
-            if self.playing() { self.pause() } else { self.play(&ctx) }
+            if self.playing() {
+                self.pause()
+            } else {
+                self.play(&ctx)
+            }
         }
         None
     }
@@ -319,7 +484,23 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("probook-player-{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("mkdir");
         let file = dir.join("a b.mp4");
-        let made = Command::new("ffmpeg").args(["-loglevel", "error", "-f", "lavfi", "-i", "color=red:s=320x240:d=1", "-f", "lavfi", "-i", "color=blue:s=320x240:d=2", "-filter_complex", "[0][1]concat=n=2"]).arg(&file).status();
+        let made = Command::new("ffmpeg")
+            .args([
+                "-loglevel",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "color=red:s=320x240:d=1",
+                "-f",
+                "lavfi",
+                "-i",
+                "color=blue:s=320x240:d=2",
+                "-filter_complex",
+                "[0][1]concat=n=2",
+            ])
+            .arg(&file)
+            .status();
         assert!(made.is_ok_and(|s| s.success()));
         let ctx = egui::Context::default();
         let mut p = Player::new(&ctx, &file);

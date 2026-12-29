@@ -32,7 +32,7 @@ TOOLS = [
     tool("find_notes", "refs", "Find notes that cite a file or symbol. Use this before changing code, to learn what is documented about it.", {"target": TARGET}, ["target"]),
     tool("list_symbols", "symbols", "List the functions, classes and methods of a file that can be cited.", {"target": TARGET}, ["target"]),
     tool("cite", "cite", "Make a citation for a piece of code and check that it resolves. Put the returned ![[…]] on its own line in a note.", {"target": TARGET}, ["target"]),
-    tool("check_citations", "check", "List citations that are broken or whose code changed since the last review. Use this after changing code.", {"note": {**NOTE, "description": "Only this note"}}),
+    tool("check_citations", "check", "List citations that are broken, whose code changed since the last review, or that were never reviewed. Only the cited lines count, not constants or functions they use. Use this after changing code.", {"note": {**NOTE, "description": "Only this note"}}),
     tool("write_note", "write", "Create a note. Replacing an existing one needs the version from read_note; prefer edit_note.",
          {"note": {"type": "string", "description": "Name, folders separated by /"}, "text": TEXT, "version": {"type": "string"}}, ["note", "text"], False),
     tool("edit_note", "edit", "Replace text in a note. old has to occur exactly once unless replace_all is set. Merges with edits the user makes at the same time.",

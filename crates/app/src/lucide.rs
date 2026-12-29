@@ -11,14 +11,20 @@ pub fn all() -> &'static Vec<(String, char)> {
     static ALL: OnceLock<Vec<(String, char)>> = OnceLock::new();
     ALL.get_or_init(|| {
         let map: HashMap<String, u32> = serde_json::from_str(CODEPOINTS).unwrap_or_default();
-        let mut v: Vec<(String, char)> = map.into_iter().filter_map(|(n, c)| Some((n, char::from_u32(c)?))).collect();
+        let mut v: Vec<(String, char)> = map
+            .into_iter()
+            .filter_map(|(n, c)| Some((n, char::from_u32(c)?)))
+            .collect();
         v.sort();
         v
     })
 }
 
 pub fn glyph(name: &str) -> Option<char> {
-    all().binary_search_by(|(n, _)| n.as_str().cmp(name)).ok().map(|i| all()[i].1)
+    all()
+        .binary_search_by(|(n, _)| n.as_str().cmp(name))
+        .ok()
+        .map(|i| all()[i].1)
 }
 
 pub fn font(size: f32) -> FontId {

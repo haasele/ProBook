@@ -6,6 +6,9 @@
 > [!question] A citation says “was not found”
 > The place was renamed, moved or deleted. `probook cite FILE::Name` suggests similar symbols.
 
+> [!question] The code changed, but nothing is marked
+> Only the cited lines count. A constant or function that they use can change unnoticed. [[Citing code]] shows what helps.
+
 > [!question] Nothing happens when I run code
 > A cited function is only defined, not called. A single JavaScript method doesn't run outside its class at all. ProBook explains both in the output. More in [[Running code]].
 
@@ -26,4 +29,4 @@
 
 ## Not included yet
 
-An Android version, ready-made installers and resolving Git conflicts in the app.
+An Android version and resolving Git conflicts in the app.

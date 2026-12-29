@@ -24,7 +24,7 @@ All commands find the notebook from the current folder upwards. `-n FOLDER` pick
 | `probook symbols FILE` | what you can cite there |
 | `probook cite FILE::Symbol` | a checked citation with its code |
 | `probook refs FILE::Symbol` | notes that cite this place |
-| `probook check` | broken and changed citations |
+| `probook check` | broken, changed and unreviewed citations |
 
 ## Write
 
@@ -39,7 +39,7 @@ All commands find the notebook from the current folder upwards. `-n FOLDER` pick
 
 ## Find outdated docs in CI
 
-`probook check` exits with status 1 as soon as a citation is broken or its code has changed. If ProBook is installed there, one step in the pipeline is enough:
+`probook check` exits with status 1 as soon as a citation is broken, its code has changed or nobody has reviewed it. Commit `.probook/.notebook/reviewed.json` together with your notes, because it holds the reviewed versions. Changes behind a citation go unnoticed, see [[Citing code]]. If ProBook is installed there, one step in the pipeline is enough:
 
 ```yaml
 - run: probook check

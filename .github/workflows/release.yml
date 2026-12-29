@@ -1,0 +1,182 @@
+# Builds the packages, tries them out and publishes them for a tag such as v0.1.0.
+# Started by hand, it only builds and tries them out. See packaging/README.md.
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' crates/app/Cargo.toml | head -1)
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but crates/app/Cargo.toml says $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  linux:
+    needs: version
+    strategy:
+      matrix:
+        include:
+          # The oldest system decides which glibc the program needs.
+          - { runner: ubuntu-22.04, arch: x86_64, deb: amd64, nfpm: x86_64 }
+          - { runner: ubuntu-22.04-arm, arch: aarch64, deb: arm64, nfpm: arm64 }
+    runs-on: ${{ matrix.runner }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      ARCH: ${{ matrix.deb }}
+      NFPM: "2.49.2"
+      APPIMAGETOOL: "1.9.1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --release --locked
+      - run: cargo build --release --locked
+      - name: Fetch the packaging tools
+        run: |
+          mkdir -p stage/tools dist
+          cd stage/tools
+          curl -fsSLO --retry 3 "https://github.com/goreleaser/nfpm/releases/download/v$NFPM/nfpm_${NFPM}_Linux_${{ matrix.nfpm }}.tar.gz"
+          curl -fsSLO --retry 3 "https://github.com/AppImage/appimagetool/releases/download/$APPIMAGETOOL/appimagetool-${{ matrix.arch }}.AppImage"
+          sha256sum -c --ignore-missing ../../packaging/linux/tools.sha256
+          tar -xzf nfpm_*.tar.gz nfpm
+          chmod +x *.AppImage
+      - name: Build the packages
+        run: |
+          packaging/stage.sh stage/lib stage/lib/backend ${{ matrix.arch }}-unknown-linux-gnu
+          cp target/release/probook stage/lib/
+          stage/tools/nfpm package -f packaging/linux/nfpm.yaml -p deb -t dist/
+          stage/tools/nfpm package -f packaging/linux/nfpm.yaml -p rpm -t dist/
+          ARCH=${{ matrix.arch }} packaging/linux/appimage.sh stage/tools/appimagetool-*.AppImage "dist/ProBook-$VERSION-${{ matrix.arch }}.AppImage"
+      - name: Try the AppImage
+        run: APPIMAGE_EXTRACT_AND_RUN=1 packaging/smoke.sh "$(realpath dist/*.AppImage)"
+      - name: Try the .deb, also its window
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy ./dist/*.deb xvfb libgl1-mesa-dri
+          packaging/smoke.sh probook
+          status=0
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a timeout 15 probook --wait "$(mktemp -d)" || status=$?
+          [ "$status" = 124 ]  # still open after 15 seconds
+      - name: Try the .rpm
+        run: |
+          docker run --rm -v "$PWD:/src:ro" fedora:latest bash -c '
+            dnf install -qy /src/dist/*.rpm && useradd me && su me -c "/src/packaging/smoke.sh probook"'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  macos:
+    needs: version
+    runs-on: macos-15
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --release --locked --target aarch64-apple-darwin
+      - run: cargo build --release --locked --target aarch64-apple-darwin --target x86_64-apple-darwin
+      - name: Build the disk image
+        run: |
+          mkdir -p dist
+          packaging/macos/dmg.sh "$VERSION" "dist/ProBook-$VERSION-macos-universal.dmg"
+      - name: Try the app from the disk image
+        run: |
+          hdiutil attach -nobrowse -mountpoint /tmp/probook dist/*.dmg
+          cp -R /tmp/probook/ProBook.app /Applications/
+          hdiutil detach /tmp/probook
+          app=/Applications/ProBook.app
+          packaging/smoke.sh $app/Contents/MacOS/probook
+          codesign --verify --strict --deep $app  # running it changed nothing
+          lipo $app/Contents/MacOS/probook -verify_arch arm64 x86_64
+          lipo $app/Contents/MacOS/uv -verify_arch arm64 x86_64
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          path: dist/*
+          if-no-files-found: error
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --release --locked
+      - run: cargo build --release --locked
+      - name: Build the ZIP and the installer
+        run: |
+          mkdir -p dist
+          packaging/stage.sh stage/ProBook stage/ProBook/backend x86_64-pc-windows-msvc
+          cp target/release/probook.exe stage/ProBook/
+          python packaging/windows/console.py stage/ProBook/probook.exe stage/ProBook/probook.com
+          (cd stage && 7z a -bso0 "../dist/ProBook-$VERSION-windows-x64-portable.zip" ProBook)
+          # From version 6 on, WiX asks for a fee.
+          dotnet tool install --global wix --version 5.0.2
+          "$USERPROFILE/.dotnet/tools/wix" build packaging/windows/probook.wxs -arch x64 -d "Version=$VERSION" -d "Stage=stage\ProBook" -pdbtype none -o "dist/ProBook-$VERSION-windows-x64.msi"
+      - name: Try the ZIP
+        run: |
+          7z x -bso0 -o"$RUNNER_TEMP/zip" dist/*.zip
+          packaging/smoke.sh "$RUNNER_TEMP/zip/ProBook/probook.com"
+      - name: Try the installer
+        shell: pwsh
+        run: |
+          $msi = (Get-Item dist/*.msi).FullName
+          $p = Start-Process msiexec -ArgumentList "/i `"$msi`" /qn /l*v install.log" -Wait -PassThru
+          if ($p.ExitCode) { Get-Content install.log -Tail 60; exit 1 }
+          $env:PATH = [Environment]::GetEnvironmentVariable("PATH", "Machine")
+          if ((Get-Command probook).Source -ne "C:\Program Files\ProBook\probook.com") { Get-Command probook; exit 1 }
+          if (!(Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\ProBook.lnk")) { "no shortcut"; exit 1 }
+          & "C:\Program Files\Git\bin\bash.exe" packaging/smoke.sh "C:/Program Files/ProBook/probook.com"
+          if ($LASTEXITCODE) { exit 1 }
+          $p = Start-Process msiexec -ArgumentList "/x `"$msi`" /qn" -Wait -PassThru
+          if ($p.ExitCode -or (Test-Path "C:\Program Files\ProBook")) { "not removed completely"; exit 1 }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    needs: [version, linux, macos, windows]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - run: |
+          (cd dist && sha256sum * | tee ../SHA256SUMS && mv ../SHA256SUMS .)
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "ProBook ${{ needs.version.outputs.version }}" --notes-file packaging/release-notes.md

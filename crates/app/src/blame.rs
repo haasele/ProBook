@@ -19,12 +19,21 @@ pub fn ago(now: u64, then: u64) -> String {
 }
 
 fn now() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
 }
 
 /// Draws the blame text right of the end of the caret's line. `lines` comes from the backend
 /// (author, unix time, summary, short hash per line); `dirty` means the file has unsaved edits.
-pub fn paint(ui: &egui::Ui, output: &egui::text_edit::TextEditOutput, text: &str, cursor: usize, lines: &[Value], dirty: bool) {
+pub fn paint(
+    ui: &egui::Ui,
+    output: &egui::text_edit::TextEditOutput,
+    text: &str,
+    cursor: usize,
+    lines: &[Value],
+    dirty: bool,
+) {
     if lines.is_empty() {
         return;
     }
@@ -35,17 +44,33 @@ pub fn paint(ui: &egui::Ui, output: &egui::text_edit::TextEditOutput, text: &str
             let end = start + len;
             let label = match lines.get(n) {
                 _ if dirty => "You, uncommitted".to_string(),
-                Some(row) if row[0].as_str().is_some_and(|a| !a.is_empty()) => format!("{}, {}", row[0].as_str().unwrap_or_default(), ago(now(), row[1].as_u64().unwrap_or(0))),
+                Some(row) if row[0].as_str().is_some_and(|a| !a.is_empty()) => format!(
+                    "{}, {}",
+                    row[0].as_str().unwrap_or_default(),
+                    ago(now(), row[1].as_u64().unwrap_or(0))
+                ),
                 Some(_) => "You, uncommitted".to_string(),
                 None => return,
             };
-            let rect = output.galley.pos_from_cursor(CCursor::new(end)).translate(output.galley_pos.to_vec2());
-            let font = FontId::new((crate::settings::code_size() * 0.9).max(11.0), egui::FontFamily::Proportional);
+            let rect = output
+                .galley
+                .pos_from_cursor(CCursor::new(end))
+                .translate(output.galley_pos.to_vec2());
+            let font = FontId::new(
+                (crate::settings::code_size() * 0.9).max(11.0),
+                egui::FontFamily::Proportional,
+            );
             let x = rect.right() + 32.0;
             let clip = ui.clip_rect();
             if x < clip.right() - 80.0 {
                 let painter = ui.painter().with_clip_rect(clip);
-                painter.text(egui::pos2(x, rect.center().y), Align2::LEFT_CENTER, label, font, c::outline());
+                painter.text(
+                    egui::pos2(x, rect.center().y),
+                    Align2::LEFT_CENTER,
+                    label,
+                    font,
+                    c::outline(),
+                );
             }
             return;
         }

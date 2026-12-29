@@ -40,6 +40,10 @@ There is also completion with automatic imports, parameter help and quick fixes.
 
 ProBook also uses servers that are already in your `PATH`. You can see their state in *Settings → Language servers*.
 
+## SQLite databases
+
+A SQLite file opens as a table, whatever its extension. Choose a table or view at the top; the arrows go to the next 200 rows. In the terminal interface `N` and `P` do that. ProBook only reads: it changes neither the file nor its folder. You cannot run your own queries. **Read again** fetches new data, for example while your app is running.
+
 ## Pictures, PDF and media
 
 Pictures and SVG open in a tab. PDF needs Poppler, audio and video need FFmpeg. If one of them is missing, the default program opens the file.

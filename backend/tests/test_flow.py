@@ -1,5 +1,7 @@
 import json
+import os
 import shutil
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -8,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from probook import database
 from probook.api import App
 from probook.cite import Cite
 from probook.git import Git
@@ -37,8 +40,31 @@ def test_symbols():
     assert names("a.go", "package p\nfunc F() {}\n") == ["F"]
 
 
+def test_symbols_with_the_same_name():
+    def spans(path, src):
+        return {s["name"]: (s["start"], s["end"]) for s in symbols(path, src)}
+    py = "class A:\n  @property\n  def t(self):\n    return 1\n\n  @t.setter\n  def t(self, v):\n    pass\n\n  @t.deleter\n  def t(self):\n    pass\n"
+    assert spans("a.py", py) == {"A": (1, 12), "A.t": (2, 4), "A.t.setter": (6, 8), "A.t.deleter": (10, 12)}
+    assert "def t(self, v)" in Cite.parse("![[r:a.py::A.t.setter]]").extract(py)["code"]
+    assert "return 1" in Cite.parse("![[r:a.py::A.t]]").extract(py)["code"]
+    assert list(spans("a.ts", "class A {\n  get t() { return 1 }\n  set t(v) {}\n}\n")) == ["A", "A.t", "A.t.setter"]
+    # A setter alone keeps the plain name.
+    assert list(spans("a.js", "class A {\n  set t(v) {}\n}\n")) == ["A", "A.t"]
+    assert spans("a.py", "if x:\n  def f(): pass\nelse:\n  def f(): pass\n") == {"f": (2, 2), "f(2)": (4, 4)}
+    assert spans("a.md", "# A\n## Use\n# B\n## Use\n") == {"A": (1, 2), "Use": (2, 2), "B": (3, 4), "Use(2)": (4, 4)}
+
+
+def test_package_environment_stays_inside(tmp_path):
+    env = {**os.environ, "PROBOOK_PACKAGE": "1", "UV_PROJECT_ENVIRONMENT": "x", "PYTHONPYCACHEPREFIX": str(tmp_path)}
+    show = "import os, probook; print([k for k in ('PROBOOK_PACKAGE', 'UV_PROJECT_ENVIRONMENT', 'PYTHONPYCACHEPREFIX') if k in os.environ])"
+    run = lambda e: subprocess.run([sys.executable, "-c", show], env=e, cwd=Path(__file__).parent.parent, capture_output=True, text=True).stdout.strip()  # noqa: E731
+    assert run(env) == "[]"
+    # Without a package the variable is the person's own.
+    assert "UV_PROJECT_ENVIRONMENT" in run({k: v for k, v in env.items() if k != "PROBOOK_PACKAGE"})
+
+
 def test_cite_syntax():
-    for s in ["![[app:src/a.py::A.f@v1.0]]", "![[app:a.rs#L2-L4]]", "![[app:README.md]]"]:
+    for s in ["![[app:src/a.py::A.f@v1.0]]", "![[app:a.py::A.f(2)@v1.0]]", "![[app:a.rs#L2-L4]]", "![[app:README.md]]"]:
         assert str(Cite.parse(s)) == s
     assert Cite.parse("![[../x:a.py]]") is None
 
@@ -176,7 +202,7 @@ def test_vault_in_a_repo(tmp_path):
     repo = tmp_path / "my-repo"
     repo.mkdir()
     subprocess.run(["git", "init", "-q", "-b", "main"], cwd=repo, check=True)
-    (repo / "a.py").write_text("x = 1\n")
+    (repo / "a.py").write_bytes(b"x = 1\n")
     v = Vault(repo)
     assert v.root == (repo / ".probook").resolve()
     assert v.host_name == "my-repo" and v.repos()[0] == "my-repo"
@@ -283,7 +309,7 @@ def test_binary_files_are_recognised(tmp_path):
     subprocess.run(["git", "init", "-q", str(base)], check=True)
     repo = "r1"
     (base / "a.bin").write_bytes(b"%PDF-1.4\n\xd3\x00\x01" * 10)
-    (base / "b.txt").write_text("hello\n", encoding="utf-8")
+    (base / "b.txt").write_bytes(b"hello\n")
     assert app.call("file.read", {"repo": repo, "path": "a.bin"})["binary"] is True
     assert app.call("file.read", {"repo": repo, "path": "b.txt"})["text"] == "hello\n"
 
@@ -295,6 +321,41 @@ def _repo(tmp_path, name="r1"):
     base.mkdir(parents=True)
     subprocess.run(["git", "init", "-q", "-b", "main", str(base)], check=True)
     return app, base
+
+
+def test_database(tmp_path):
+    app, base = _repo(tmp_path)
+    file = base / "shop data?.db"
+    db = sqlite3.connect(file)
+    db.execute("PRAGMA journal_mode = WAL")
+    db.executescript("""CREATE TABLE "my items" (id INTEGER PRIMARY KEY, name TEXT, "a ""b" BLOB);
+        CREATE VIEW names AS SELECT name FROM "my items"; CREATE TABLE empty (x);
+        CREATE VIEW endless AS WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT max(i) AS m FROM n;""")
+    db.executemany('INSERT INTO "my items" VALUES (?, ?, ?)', [(i, "x" * 2000 if i == 1 else None, b"\0\1") for i in range(1, 251)])
+    db.commit()
+    read = lambda **k: app.call("database.read", {"repo": "r1", "path": file.name, **k})  # noqa: E731
+    r = app.call("file.read", {"repo": "r1", "path": file.name})
+    assert r["binary"] and r["database"]
+    live = read(table="my items")  # still open elsewhere: what is only in the -wal file counts too
+    assert live["total"] == 250
+    db.close()
+    before = {p.name: p.read_bytes() for p in base.iterdir() if p.is_file()}
+    d = read()
+    assert [(t["name"], t["view"]) for t in d["tables"]] == [("empty", False), ("my items", False), ("endless", True), ("names", True)]
+    assert d["table"] == "empty" and d["rows"] == [] and d["total"] == 0
+    d = read(table="my items")
+    assert [c["name"] for c in d["columns"]] == ["id", "name", 'a "b'] and d["columns"][0]["key"]
+    assert d["rows"][0] == ["1", "x" * database.CUT, "BLOB, 2 bytes"] and d["rows"][1][1] is None
+    assert len(d["rows"]) == 200 and d["total"] == 250 and database.span(d) == "Rows 1–200 of 250"
+    assert [r[0] for r in read(table="my items", offset=200)["rows"]] == [str(i) for i in range(201, 251)]
+    with pytest.raises(ValueError, match="too long"):
+        read(table="endless")
+    assert {p.name: p.read_bytes() for p in base.iterdir() if p.is_file()} == before
+    (base / "bad.db").write_bytes(database.HEADER + b"\1" * 200)
+    with pytest.raises(sqlite3.DatabaseError):
+        app.call("database.read", {"repo": "r1", "path": "bad.db"})
+    with pytest.raises(Exception):
+        app.call("database.read", {"repo": "r1", "path": "../../x.db"})
 
 
 def test_create_rename_copy_files(tmp_path):

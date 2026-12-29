@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=ProBook
+Comment=Markdown notebook that cites code live
+Exec=probook
+Icon=probook
+Terminal=false
+Categories=Development;Documentation;
+Keywords=notes;markdown;code;documentation;
+StartupWMClass=probook

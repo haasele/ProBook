@@ -325,7 +325,16 @@ class Vault:
             n += 1
             new = f"{name} copy {n}"
         self.write_note(new, self.read_note(name))
+        self._copy_reviewed({name: new})
         return new
+
+    def _copy_reviewed(self, copies: dict[str, str]) -> None:
+        """A copy is as reviewed as its original."""
+        reviewed = self.reviewed()
+        fresh = {copies[name] + sep + cite: value for key, value in reviewed.items()
+                 for name, sep, cite in [key.partition("|")] if name in copies}
+        if fresh:
+            self.save_reviewed({**reviewed, **fresh})
 
     def copy_folder(self, name: str) -> str:
         src = self._dir(name)
@@ -335,6 +344,7 @@ class Vault:
             new = f"{name} copy {n}"
         shutil.copytree(src, self._dir(new), symlinks=False, ignore=shutil.ignore_patterns(".*"))
         (self._dir(new) / ".gitkeep").write_text("", encoding="utf-8")
+        self._copy_reviewed({n: new + n[len(name):] for n in self.notes() if n.startswith(name + "/")})
         return new
 
     def first_line(self, name: str) -> str:

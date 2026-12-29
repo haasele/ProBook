@@ -105,23 +105,74 @@ pub enum Show {
 /// What an answer is for.
 enum Ask {
     Init,
-    Locations { doc: Doc, idx: usize, what: What, show: Show, name: String },
-    Hover { doc: Doc, idx: usize },
-    Completion { doc: Doc, idx: usize },
-    Resolve { doc: Doc, item: usize, serial: u64 },
-    ResolveInsert { doc: Doc, text: String },
-    Signature { doc: Doc },
-    PrepareRename { doc: Doc, idx: usize, again: bool },
-    Rename { name: String },
-    Format { doc: Doc, text: String },
-    Actions { key: Key },
-    ResolveAction { key: Key },
-    Outline { doc: Doc },
-    Symbols { query: String },
-    Prepare { calls: bool, key: Key },
-    Children { trail: Vec<usize>, serial: u64 },
-    Highlights { doc: Doc, idx: usize, change_all: bool },
-    WillRename { from: Doc, to: Doc },
+    Locations {
+        doc: Doc,
+        idx: usize,
+        what: What,
+        show: Show,
+        name: String,
+    },
+    Hover {
+        doc: Doc,
+        idx: usize,
+    },
+    Completion {
+        doc: Doc,
+        idx: usize,
+    },
+    Resolve {
+        doc: Doc,
+        item: usize,
+        serial: u64,
+    },
+    ResolveInsert {
+        doc: Doc,
+        text: String,
+    },
+    Signature {
+        doc: Doc,
+    },
+    PrepareRename {
+        doc: Doc,
+        idx: usize,
+        again: bool,
+    },
+    Rename {
+        name: String,
+    },
+    Format {
+        doc: Doc,
+        text: String,
+    },
+    Actions {
+        key: Key,
+    },
+    ResolveAction {
+        key: Key,
+    },
+    Outline {
+        doc: Doc,
+    },
+    Symbols {
+        query: String,
+    },
+    Prepare {
+        calls: bool,
+        key: Key,
+    },
+    Children {
+        trail: Vec<usize>,
+        serial: u64,
+    },
+    Highlights {
+        doc: Doc,
+        idx: usize,
+        change_all: bool,
+    },
+    WillRename {
+        from: Doc,
+        to: Doc,
+    },
     Ignored,
 }
 
@@ -185,9 +236,18 @@ pub struct Node {
 
 pub enum Panel {
     Problems,
-    References { title: String, locations: Vec<Location> },
+    References {
+        title: String,
+        locations: Vec<Location>,
+    },
     /// Call hierarchy (`calls`) or type hierarchy; `up` = callers / supertypes.
-    Hierarchy { calls: bool, up: bool, key: Key, root: Vec<Node>, serial: u64 },
+    Hierarchy {
+        calls: bool,
+        up: bool,
+        key: Key,
+        root: Vec<Node>,
+        serial: u64,
+    },
     Log(&'static str),
 }
 
@@ -357,7 +417,13 @@ impl Client {
             use std::hash::{Hash, Hasher};
             let mut h = std::collections::hash_map::DefaultHasher::new();
             root.hash(&mut h);
-            args.extend(["-data".into(), servers::folder(server).join(format!("data-{:016x}", h.finish())).to_string_lossy().into_owned()]);
+            args.extend([
+                "-data".into(),
+                servers::folder(server)
+                    .join(format!("data-{:016x}", h.finish()))
+                    .to_string_lossy()
+                    .into_owned(),
+            ]);
         }
         let conn = Conn::spawn(ctx, &program, &args, root).map_err(|e| e.to_string())?;
         let mut c = Client {
@@ -373,7 +439,10 @@ impl Client {
             settings: servers::settings(server, root),
         };
         let uri = text::uri(root);
-        let name = root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let name = root
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
         c.request(
             "initialize",
             json!({
@@ -389,7 +458,8 @@ impl Client {
     fn request(&mut self, method: &str, params: Value, ask: Ask) {
         self.next += 1;
         self.pending.insert(self.next, ask);
-        self.conn.send(json!({"id": self.next, "method": method, "params": params}));
+        self.conn
+            .send(json!({"id": self.next, "method": method, "params": params}));
     }
 
     fn notify(&self, method: &str, params: Value) {
@@ -398,7 +468,11 @@ impl Client {
 
     /// What the server is busy with, if it says so.
     pub fn busy(&self) -> Option<&str> {
-        if !self.ready { Some("Starting") } else { self.progress.values().next().map(String::as_str) }
+        if !self.ready {
+            Some("Starting")
+        } else {
+            self.progress.values().next().map(String::as_str)
+        }
     }
 
     /// Current text of a document reaches the server before anything is asked about it.
@@ -415,18 +489,33 @@ impl Client {
                 self.notify("textDocument/didChange", json!({"textDocument": {"uri": uri, "version": v}, "contentChanges": [{"text": current}]}));
             }
             None => {
-                self.open.insert(uri.to_string(), OpenDoc { version: 1, text: current.to_string() });
+                self.open.insert(
+                    uri.to_string(),
+                    OpenDoc {
+                        version: 1,
+                        text: current.to_string(),
+                    },
+                );
                 self.notify("textDocument/didOpen", json!({"textDocument": {"uri": uri, "languageId": language, "version": 1, "text": current}}));
             }
         }
     }
 
     pub fn log(&self) -> String {
-        self.conn.log.lock().map(|l| l.iter().cloned().collect::<Vec<_>>().join("\n")).unwrap_or_default()
+        self.conn
+            .log
+            .lock()
+            .map(|l| l.iter().cloned().collect::<Vec<_>>().join("\n"))
+            .unwrap_or_default()
     }
 
     fn commands(&self) -> Vec<&str> {
-        self.caps["executeCommandProvider"]["commands"].as_array().into_iter().flatten().filter_map(Value::as_str).collect()
+        self.caps["executeCommandProvider"]["commands"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect()
     }
 }
 
@@ -434,7 +523,12 @@ impl Client {
 fn markup(v: &Value) -> String {
     match v {
         Value::String(s) => s.clone(),
-        Value::Array(a) => a.iter().map(markup).filter(|s| !s.trim().is_empty()).collect::<Vec<_>>().join("\n\n"),
+        Value::Array(a) => a
+            .iter()
+            .map(markup)
+            .filter(|s| !s.trim().is_empty())
+            .collect::<Vec<_>>()
+            .join("\n\n"),
         Value::Object(o) => {
             let value = v["value"].as_str().unwrap_or_default();
             match o.get("language").and_then(Value::as_str) {
@@ -447,8 +541,18 @@ fn markup(v: &Value) -> String {
 }
 
 fn location(v: &Value) -> Option<Location> {
-    let (uri, range) = if v["targetUri"].is_string() { (&v["targetUri"], &v["targetSelectionRange"]) } else { (&v["uri"], &v["range"]) };
-    Some(Location { path: text::path(uri.as_str()?)?, start: text::point(&range["start"]), end: text::point(&range["end"]), preview: String::new(), label: String::new() })
+    let (uri, range) = if v["targetUri"].is_string() {
+        (&v["targetUri"], &v["targetSelectionRange"])
+    } else {
+        (&v["uri"], &v["range"])
+    };
+    Some(Location {
+        path: text::path(uri.as_str()?)?,
+        start: text::point(&range["start"]),
+        end: text::point(&range["end"]),
+        preview: String::new(),
+        label: String::new(),
+    })
 }
 
 fn locations(v: &Value) -> Vec<Location> {
@@ -466,7 +570,13 @@ fn node(item: &Value) -> Option<Node> {
     Some(Node {
         name: item["name"].as_str()?.to_string(),
         detail: item["detail"].as_str().unwrap_or_default().to_string(),
-        location: Location { path: text::path(item["uri"].as_str()?)?, start: text::point(&item["selectionRange"]["start"]), end: text::point(&item["selectionRange"]["end"]), preview: String::new(), label: String::new() },
+        location: Location {
+            path: text::path(item["uri"].as_str()?)?,
+            start: text::point(&item["selectionRange"]["start"]),
+            end: text::point(&item["selectionRange"]["end"]),
+            preview: String::new(),
+            label: String::new(),
+        },
         raw: item.clone(),
         children: None,
         open: false,
@@ -476,7 +586,11 @@ fn node(item: &Value) -> Option<Node> {
 fn node_at<'a>(nodes: &'a mut [Node], trail: &[usize]) -> Option<&'a mut Node> {
     let (first, rest) = trail.split_first()?;
     let n = nodes.get_mut(*first)?;
-    if rest.is_empty() { Some(n) } else { node_at(n.children.as_mut()?, rest) }
+    if rest.is_empty() {
+        Some(n)
+    } else {
+        node_at(n.children.as_mut()?, rest)
+    }
 }
 
 impl Gui {
@@ -484,49 +598,77 @@ impl Gui {
 
     /// Repository, its folder and the file of a document that can have language support.
     fn code_file(&self, doc: &Doc) -> Option<(String, PathBuf, PathBuf)> {
-        let Doc::File { repo, path } = doc else { return None };
+        let Doc::File { repo, path } = doc else {
+            return None;
+        };
         let root = self.repo_root(repo)?;
         let file = root.join(path);
         Some((repo.clone(), root, file))
     }
 
     pub fn repo_root(&self, repo: &str) -> Option<PathBuf> {
-        let probe = self.doc_path(&Doc::File { repo: repo.into(), path: "x".into() })?;
+        let probe = self.doc_path(&Doc::File {
+            repo: repo.into(),
+            path: "x".into(),
+        })?;
         probe.parent()?.canonicalize().ok()
     }
 
     pub fn trusted_repo(&self, repo: &str) -> bool {
-        self.repo_root(repo).is_some_and(|r| self.config.trusted.contains(&*r.to_string_lossy()))
+        self.repo_root(repo)
+            .is_some_and(|r| self.config.trusted.contains(&*r.to_string_lossy()))
     }
 
     fn keys(&self, doc: &Doc) -> Vec<(Key, &'static str)> {
         if let Doc::External(path) = doc {
             let langs = servers::for_file(path);
             let lang = |id: &str| langs.iter().find(|(s, _)| s.id == id).map(|(_, l)| *l);
-            return self.lsp.owners.get(path).into_iter().flatten().filter_map(|k| Some((k.clone(), lang(k.0)?))).collect();
+            return self
+                .lsp
+                .owners
+                .get(path)
+                .into_iter()
+                .flatten()
+                .filter_map(|k| Some((k.clone(), lang(k.0)?)))
+                .collect();
         }
-        let Some((_, root, file)) = self.code_file(doc) else { return vec![] };
-        servers::for_file(&file.to_string_lossy()).into_iter().map(|(s, lang)| ((s.id, servers::root(s, &root, &file)), lang)).collect()
+        let Some((_, root, file)) = self.code_file(doc) else {
+            return vec![];
+        };
+        servers::for_file(&file.to_string_lossy())
+            .into_iter()
+            .map(|(s, lang)| ((s.id, servers::root(s, &root, &file)), lang))
+            .collect()
     }
 
     /// Clients of a document that are up, main server first.
     pub fn doc_clients(&self, doc: &Doc) -> Vec<&Client> {
-        self.keys(doc).iter().filter_map(|(k, _)| self.lsp.clients.get(k)).collect()
+        self.keys(doc)
+            .iter()
+            .filter_map(|(k, _)| self.lsp.clients.get(k))
+            .collect()
     }
 
     pub fn can(&self, doc: &Doc, feature: &str) -> bool {
-        self.doc_clients(doc).iter().any(|c| c.ready && offers(&c.caps, feature))
+        self.doc_clients(doc)
+            .iter()
+            .any(|c| c.ready && offers(&c.caps, feature))
     }
 
     fn client_for(&self, doc: &Doc, feature: &str) -> Option<Key> {
-        self.keys(doc).into_iter().map(|(k, _)| k).find(|k| self.lsp.clients.get(k).is_some_and(|c| c.ready && offers(&c.caps, feature)))
+        self.keys(doc).into_iter().map(|(k, _)| k).find(|k| {
+            self.lsp
+                .clients
+                .get(k)
+                .is_some_and(|c| c.ready && offers(&c.caps, feature))
+        })
     }
 
     /// Lets language servers run on a repository. They read it and may run its build scripts.
     pub fn trust_repo(&mut self, repo: &str) {
         if let Some(r) = self.repo_root(repo) {
             self.config.trusted.insert(r.to_string_lossy().into_owned());
-            self.config.save();
+            self.save_config();
         }
     }
 
@@ -555,7 +697,10 @@ impl Gui {
         if std::mem::replace(&mut self.lsp.preinstalled, true) {
             return;
         }
-        for s in servers::PREINSTALLED.iter().filter_map(|id| servers::by_id(id)) {
+        for s in servers::PREINSTALLED
+            .iter()
+            .filter_map(|id| servers::by_id(id))
+        {
             if servers::find(s).is_none() && servers::missing_tool(s).is_none() {
                 self.install_server(s);
             }
@@ -577,7 +722,10 @@ impl Gui {
                 Done::Installed(id, result) => {
                     self.lsp.installing.remove(id);
                     match result {
-                        Ok(()) => self.status = format!("{} installed", servers::by_id(id).map_or(id, |s| s.name)),
+                        Ok(()) => {
+                            self.status =
+                                format!("{} installed", servers::by_id(id).map_or(id, |s| s.name))
+                        }
                         Err(e) => {
                             self.lsp.errors.insert(id, e);
                         }
@@ -586,12 +734,19 @@ impl Gui {
                 Done::Snapshot(repo, now) => {
                     self.lsp.watching = self.lsp.watching.saturating_sub(1);
                     if let Some(old) = self.lsp.snapshots.insert(repo, now.clone()) {
-                        let mut changes: Vec<(PathBuf, u8)> = now.iter().filter_map(|(p, t)| match old.get(p) {
-                            None => Some((p.clone(), 1)),
-                            Some(o) if o != t => Some((p.clone(), 2)),
-                            _ => None,
-                        }).collect();
-                        changes.extend(old.keys().filter(|p| !now.contains_key(*p)).map(|p| (p.clone(), 3)));
+                        let mut changes: Vec<(PathBuf, u8)> = now
+                            .iter()
+                            .filter_map(|(p, t)| match old.get(p) {
+                                None => Some((p.clone(), 1)),
+                                Some(o) if o != t => Some((p.clone(), 2)),
+                                _ => None,
+                            })
+                            .collect();
+                        changes.extend(
+                            old.keys()
+                                .filter(|p| !now.contains_key(*p))
+                                .map(|p| (p.clone(), 3)),
+                        );
                         self.files_changed(&changes);
                     }
                 }
@@ -602,7 +757,11 @@ impl Gui {
     /// Tells servers about files that changed on disk: 1 created, 2 changed, 3 deleted.
     fn files_changed(&mut self, changes: &[(PathBuf, u8)]) {
         for c in self.lsp.clients.values().filter(|c| c.ready) {
-            let list: Vec<Value> = changes.iter().filter(|(p, _)| p.starts_with(&c.root)).map(|(p, t)| json!({"uri": text::uri(p), "type": t})).collect();
+            let list: Vec<Value> = changes
+                .iter()
+                .filter(|(p, _)| p.starts_with(&c.root))
+                .map(|(p, t)| json!({"uri": text::uri(p), "type": t}))
+                .collect();
             if !list.is_empty() {
                 c.notify("workspace/didChangeWatchedFiles", json!({"changes": list}));
             }
@@ -614,7 +773,10 @@ impl Gui {
 
     /// Compares modification times of the repository files on a thread.
     fn lsp_watch(&mut self) {
-        if self.lsp.clients.is_empty() || self.lsp.watching > 0 || self.lsp.watched.elapsed() < WATCH {
+        if self.lsp.clients.is_empty()
+            || self.lsp.watching > 0
+            || self.lsp.watched.elapsed() < WATCH
+        {
             return;
         }
         self.lsp.watched = Instant::now();
@@ -624,14 +786,38 @@ impl Gui {
             .filter_map(|r| {
                 let name = r["name"].as_str()?.to_string();
                 let root = self.repo_root(&name)?;
-                self.lsp.clients.keys().any(|(_, p)| p.starts_with(&root)).then(|| (name, root, r["files"].as_array().into_iter().flatten().filter_map(|f| f.as_str().map(String::from)).collect()))
+                self.lsp
+                    .clients
+                    .keys()
+                    .any(|(_, p)| p.starts_with(&root))
+                    .then(|| {
+                        (
+                            name,
+                            root,
+                            r["files"]
+                                .as_array()
+                                .into_iter()
+                                .flatten()
+                                .filter_map(|f| f.as_str().map(String::from))
+                                .collect(),
+                        )
+                    })
             })
             .collect();
         for (name, root, files) in used {
             self.lsp.watching += 1;
             let tx = self.lsp.tx.clone();
             std::thread::spawn(move || {
-                let snap = files.iter().filter_map(|f| root.join(f).symlink_metadata().and_then(|m| m.modified()).ok().map(|t| (root.join(f), t))).collect();
+                let snap = files
+                    .iter()
+                    .filter_map(|f| {
+                        root.join(f)
+                            .symlink_metadata()
+                            .and_then(|m| m.modified())
+                            .ok()
+                            .map(|t| (root.join(f), t))
+                    })
+                    .collect();
                 let _ = tx.send(Done::Snapshot(name, snap));
             });
         }
@@ -639,17 +825,34 @@ impl Gui {
 
     // Cited in [[Development/Language servers]]
     fn lsp_start(&mut self) {
-        let shown: Vec<Doc> = self.groups.iter().filter_map(|g| g.current().cloned()).filter(|d| matches!(d, Doc::File { .. })).collect();
+        let shown: Vec<Doc> = self
+            .groups
+            .iter()
+            .filter_map(|g| g.current().cloned())
+            .filter(|d| matches!(d, Doc::File { .. }))
+            .collect();
         for doc in shown {
-            let Some((repo, _, _)) = self.code_file(&doc) else { continue };
-            if !self.trusted_repo(&repo) || self.tab(&doc).is_none_or(|t| !t.loaded || t.text.len() > MAX_TEXT) {
+            let Some((repo, _, _)) = self.code_file(&doc) else {
+                continue;
+            };
+            if !self.trusted_repo(&repo)
+                || self
+                    .tab(&doc)
+                    .is_none_or(|t| !t.loaded || t.text.len() > MAX_TEXT)
+            {
                 continue;
             }
             for (key, _) in self.keys(&doc) {
-                if self.lsp.clients.contains_key(&key) || self.lsp.errors.contains_key(key.0) || self.lsp.installing.contains(key.0) {
+                if self.lsp.clients.contains_key(&key)
+                    || self.lsp.errors.contains_key(key.0)
+                    || self.lsp.installing.contains(key.0)
+                {
                     continue;
                 }
-                let Some(server) = servers::by_id(key.0).filter(|s| servers::find(s).is_some()) else { continue };
+                let Some(server) = servers::by_id(key.0).filter(|s| servers::find(s).is_some())
+                else {
+                    continue;
+                };
                 match Client::start(self.context(), server, &key.1) {
                     Ok(c) => {
                         self.lsp.clients.insert(key, c);
@@ -670,10 +873,15 @@ impl Gui {
         let mut open: HashSet<String> = HashSet::new();
         for i in 0..self.tabs.len() {
             let t = &self.tabs[i];
-            if !matches!(t.doc, Doc::File { .. } | Doc::External(_)) || !t.loaded || t.text.len() > MAX_TEXT {
+            if !matches!(t.doc, Doc::File { .. } | Doc::External(_))
+                || !t.loaded
+                || t.text.len() > MAX_TEXT
+            {
                 continue;
             }
-            let Some(uri) = self.doc_file(&t.doc).map(|p| text::uri(&p)) else { continue };
+            let Some(uri) = self.doc_file(&t.doc).map(|p| text::uri(&p)) else {
+                continue;
+            };
             let due = now || t.edited.elapsed() > SYNC_PAUSE;
             for (key, lang) in self.keys(&self.tabs[i].doc) {
                 if let Some(c) = self.lsp.clients.get_mut(&key)
@@ -685,20 +893,37 @@ impl Gui {
             open.insert(uri);
         }
         for c in self.lsp.clients.values_mut() {
-            let gone: Vec<String> = c.open.keys().filter(|u| !open.contains(*u)).cloned().collect();
+            let gone: Vec<String> = c
+                .open
+                .keys()
+                .filter(|u| !open.contains(*u))
+                .cloned()
+                .collect();
             for uri in gone {
                 c.open.remove(&uri);
-                c.notify("textDocument/didClose", json!({"textDocument": {"uri": uri}}));
+                c.notify(
+                    "textDocument/didClose",
+                    json!({"textDocument": {"uri": uri}}),
+                );
             }
         }
     }
 
     pub fn lsp_saved(&mut self, doc: &Doc) {
-        let Some(path) = self.doc_file(doc) else { return };
+        let Some(path) = self.doc_file(doc) else {
+            return;
+        };
         let uri = text::uri(&path);
         self.lsp_sync(true);
-        for c in self.doc_clients(doc).into_iter().filter(|c| c.open.contains_key(&uri)) {
-            c.notify("textDocument/didSave", json!({"textDocument": {"uri": uri}}));
+        for c in self
+            .doc_clients(doc)
+            .into_iter()
+            .filter(|c| c.open.contains_key(&uri))
+        {
+            c.notify(
+                "textDocument/didSave",
+                json!({"textDocument": {"uri": uri}}),
+            );
         }
         self.files_changed(&[(path, 2)]);
     }
@@ -720,8 +945,19 @@ impl Gui {
             .filter_map(|r| r["name"].as_str())
             .filter_map(|name| {
                 let root = self.repo_root(name)?;
-                let rel = path.strip_prefix(&root).ok()?.to_string_lossy().into_owned();
-                Some((root.components().count(), Doc::File { repo: name.into(), path: rel }, r_has(&self.repos, name, path, &root)))
+                let rel = path
+                    .strip_prefix(&root)
+                    .ok()?
+                    .to_string_lossy()
+                    .into_owned();
+                Some((
+                    root.components().count(),
+                    Doc::File {
+                        repo: name.into(),
+                        path: rel,
+                    },
+                    r_has(&self.repos, name, path, &root),
+                ))
             })
             .max_by_key(|(n, _, _)| *n);
         match best {
@@ -737,11 +973,19 @@ impl Gui {
         let keys: Vec<Key> = self.lsp.clients.keys().cloned().collect();
         for key in keys {
             while let Some(c) = self.lsp.clients.get_mut(&key) {
-                let Ok(m) = c.conn.incoming.try_recv() else { break };
+                let Ok(m) = c.conn.incoming.try_recv() else {
+                    break;
+                };
                 match m {
                     Incoming::Closed => {
                         let log = c.log();
-                        let last = log.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("no message").trim().to_string();
+                        let last = log
+                            .lines()
+                            .rev()
+                            .find(|l| !l.trim().is_empty())
+                            .unwrap_or("no message")
+                            .trim()
+                            .to_string();
                         self.lsp.logs.insert(key.0, log);
                         self.lsp.errors.insert(key.0, format!("stopped: {last}"));
                         self.lsp.clients.remove(&key);
@@ -749,9 +993,14 @@ impl Gui {
                             d.remove(key.0);
                         }
                     }
-                    Incoming::Message(m) if m["method"].is_string() => self.lsp_server_message(&key, &m),
+                    Incoming::Message(m) if m["method"].is_string() => {
+                        self.lsp_server_message(&key, &m)
+                    }
                     Incoming::Message(m) => {
-                        let Some(ask) = m["id"].as_u64().and_then(|id| c.pending.remove(&id)) else { continue };
+                        let Some(ask) = m["id"].as_u64().and_then(|id| c.pending.remove(&id))
+                        else {
+                            continue;
+                        };
                         let error = m["error"]["message"].as_str().map(String::from);
                         self.lsp_answer(&key, ask, &m["result"], error);
                     }
@@ -766,7 +1015,9 @@ impl Gui {
         let mut reply = Value::Null;
         match method {
             "textDocument/publishDiagnostics" => {
-                let Some(path) = p["uri"].as_str().and_then(text::path) else { return };
+                let Some(path) = p["uri"].as_str().and_then(text::path) else {
+                    return;
+                };
                 let list: Vec<Diag> = p["diagnostics"]
                     .as_array()
                     .into_iter()
@@ -776,7 +1027,13 @@ impl Gui {
                         end: text::point(&d["range"]["end"]),
                         severity: d["severity"].as_u64().unwrap_or(1) as u8,
                         message: d["message"].as_str().unwrap_or_default().to_string(),
-                        source: match (d["source"].as_str(), d["code"].as_str().map(String::from).or_else(|| d["code"].as_i64().map(|c| c.to_string()))) {
+                        source: match (
+                            d["source"].as_str(),
+                            d["code"]
+                                .as_str()
+                                .map(String::from)
+                                .or_else(|| d["code"].as_i64().map(|c| c.to_string())),
+                        ) {
                             (Some(s), Some(c)) => format!("{s} {c}"),
                             (Some(s), None) => s.to_string(),
                             (None, c) => c.unwrap_or_default(),
@@ -784,10 +1041,18 @@ impl Gui {
                         raw: d.clone(),
                     })
                     .collect();
-                self.lsp.diags.entry(path).or_default().insert(key.0, Arc::new(list));
+                self.lsp
+                    .diags
+                    .entry(path)
+                    .or_default()
+                    .insert(key.0, Arc::new(list));
             }
             "workspace/applyEdit" => {
-                let result = self.apply_workspace_edit(&p["edit"], p["label"].as_str().unwrap_or("Change"), false);
+                let result = self.apply_workspace_edit(
+                    &p["edit"],
+                    p["label"].as_str().unwrap_or("Change"),
+                    false,
+                );
                 reply = match result {
                     Ok(_) => json!({"applied": true}),
                     Err(e) => {
@@ -798,19 +1063,36 @@ impl Gui {
             }
             "$/progress" => {
                 let token = p["token"].to_string();
-                let Some(c) = self.lsp.clients.get_mut(key) else { return };
+                let Some(c) = self.lsp.clients.get_mut(key) else {
+                    return;
+                };
                 let v = &p["value"];
                 if v["kind"] == "end" {
                     c.progress.remove(&token);
                 } else {
-                    let title = v["title"].as_str().map(String::from).or_else(|| c.progress.get(&token).map(|t| t.split(" · ").next().unwrap_or(t).to_string())).unwrap_or_default();
-                    let more = v["percentage"].as_u64().map(|n| format!("{n} %")).or_else(|| v["message"].as_str().map(String::from));
-                    c.progress.insert(token, more.map_or(title.clone(), |m| format!("{title} · {m}")));
+                    let title = v["title"]
+                        .as_str()
+                        .map(String::from)
+                        .or_else(|| {
+                            c.progress
+                                .get(&token)
+                                .map(|t| t.split(" · ").next().unwrap_or(t).to_string())
+                        })
+                        .unwrap_or_default();
+                    let more = v["percentage"]
+                        .as_u64()
+                        .map(|n| format!("{n} %"))
+                        .or_else(|| v["message"].as_str().map(String::from));
+                    c.progress.insert(
+                        token,
+                        more.map_or(title.clone(), |m| format!("{title} · {m}")),
+                    );
                 }
             }
             "window/logMessage" => {
                 if let Some(c) = self.lsp.clients.get(key) {
-                    c.conn.note(p["message"].as_str().unwrap_or_default().to_string());
+                    c.conn
+                        .note(p["message"].as_str().unwrap_or_default().to_string());
                 }
             }
             "window/showMessage" if p["type"].as_u64().unwrap_or(3) <= 2 => {
@@ -819,7 +1101,14 @@ impl Gui {
             }
             "workspace/configuration" => {
                 if let Some(c) = self.lsp.clients.get(key) {
-                    reply = p["items"].as_array().into_iter().flatten().map(|i| servers::section(&c.settings, i["section"].as_str().unwrap_or_default())).collect();
+                    reply = p["items"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .map(|i| {
+                            servers::section(&c.settings, i["section"].as_str().unwrap_or_default())
+                        })
+                        .collect();
                 }
             }
             "workspace/workspaceFolders" => {
@@ -837,7 +1126,12 @@ impl Gui {
                             },
                         };
                         if c.caps.is_object() {
-                            c.caps[format!("{feature}Provider")] = if r["registerOptions"].is_object() { r["registerOptions"].clone() } else { json!(true) };
+                            c.caps[format!("{feature}Provider")] =
+                                if r["registerOptions"].is_object() {
+                                    r["registerOptions"].clone()
+                                } else {
+                                    json!(true)
+                                };
                         }
                     }
                 }
@@ -848,8 +1142,21 @@ impl Gui {
         if !m["id"].is_null()
             && let Some(c) = self.lsp.clients.get(key)
         {
-            let known = matches!(method, "workspace/applyEdit" | "workspace/configuration" | "workspace/workspaceFolders" | "client/registerCapability" | "client/unregisterCapability" | "window/workDoneProgress/create" | "window/showMessageRequest") || method.ends_with("/refresh");
-            c.conn.send(if known { json!({"id": m["id"], "result": reply}) } else { json!({"id": m["id"], "error": {"code": -32601, "message": "not supported"}}) });
+            let known = matches!(
+                method,
+                "workspace/applyEdit"
+                    | "workspace/configuration"
+                    | "workspace/workspaceFolders"
+                    | "client/registerCapability"
+                    | "client/unregisterCapability"
+                    | "window/workDoneProgress/create"
+                    | "window/showMessageRequest"
+            ) || method.ends_with("/refresh");
+            c.conn.send(if known {
+                json!({"id": m["id"], "result": reply})
+            } else {
+                json!({"id": m["id"], "error": {"code": -32601, "message": "not supported"}})
+            });
         }
     }
 
@@ -862,7 +1169,15 @@ impl Gui {
                     self.lsp.clients.remove(key);
                     return;
                 }
-                Ask::Hover { .. } | Ask::Completion { .. } | Ask::Resolve { .. } | Ask::ResolveInsert { .. } | Ask::Signature { .. } | Ask::Highlights { change_all: false, .. } | Ask::Ignored => return,
+                Ask::Hover { .. }
+                | Ask::Completion { .. }
+                | Ask::Resolve { .. }
+                | Ask::ResolveInsert { .. }
+                | Ask::Signature { .. }
+                | Ask::Highlights {
+                    change_all: false, ..
+                }
+                | Ask::Ignored => return,
                 Ask::WillRename { .. } => {}
                 _ => {
                     self.status = format!("Error: {e}");
@@ -879,21 +1194,45 @@ impl Gui {
                     c.caps = result["capabilities"].clone();
                     c.ready = true;
                     c.notify("initialized", json!({}));
-                    c.notify("workspace/didChangeConfiguration", json!({"settings": c.settings}));
+                    c.notify(
+                        "workspace/didChangeConfiguration",
+                        json!({"settings": c.settings}),
+                    );
                 }
                 self.lsp_sync(true);
             }
-            Ask::Locations { doc, idx, what, show, name } => self.show_locations(key, doc, idx, what, show, name, locations(result)),
+            Ask::Locations {
+                doc,
+                idx,
+                what,
+                show,
+                name,
+            } => self.show_locations(key, doc, idx, what, show, name, locations(result)),
             Ask::Hover { doc, idx } => {
                 let text = markup(&result["contents"]);
-                if self.lsp.hover_at.as_ref().is_some_and(|(d, i, _)| *d == doc && *i == idx) {
+                if self
+                    .lsp
+                    .hover_at
+                    .as_ref()
+                    .is_some_and(|(d, i, _)| *d == doc && *i == idx)
+                {
                     let pinned = self.lsp.hover.as_ref().is_some_and(|h| h.pinned);
-                    self.lsp.hover = Some(Hover { doc, idx, text: text.trim().to_string(), pinned });
+                    self.lsp.hover = Some(Hover {
+                        doc,
+                        idx,
+                        text: text.trim().to_string(),
+                        pinned,
+                    });
                 }
             }
             Ask::Completion { doc, idx } => self.completion_answer(key, doc, idx, result),
             Ask::Resolve { doc, item, serial } => {
-                if let Some(comp) = self.lsp.completion.as_mut().filter(|c| c.doc == doc && c.serial == serial) {
+                if let Some(comp) = self
+                    .lsp
+                    .completion
+                    .as_mut()
+                    .filter(|c| c.doc == doc && c.serial == serial)
+                {
                     comp.resolved(item, result);
                 }
             }
@@ -904,49 +1243,111 @@ impl Gui {
             }
             Ask::Signature { doc } => self.signature_answer(doc, result),
             // A server that has only just opened the file may not know its symbols yet: ask once more.
-            Ask::PrepareRename { doc, idx, again: true } if result.is_null() => {
-                self.ask_at(&doc, idx, "rename", "textDocument/prepareRename", Value::Null, |_| Ask::PrepareRename { doc: doc.clone(), idx, again: false });
+            Ask::PrepareRename {
+                doc,
+                idx,
+                again: true,
+            } if result.is_null() => {
+                self.ask_at(
+                    &doc,
+                    idx,
+                    "rename",
+                    "textDocument/prepareRename",
+                    Value::Null,
+                    |_| Ask::PrepareRename {
+                        doc: doc.clone(),
+                        idx,
+                        again: false,
+                    },
+                );
             }
             Ask::PrepareRename { doc, idx, .. } => {
                 let Some(tab) = self.tab(&doc) else { return };
-                let range = if result["range"].is_object() { &result["range"] } else { result };
+                let range = if result["range"].is_object() {
+                    &result["range"]
+                } else {
+                    result
+                };
                 let (start, end) = if range["start"].is_object() {
                     text::range(&tab.text, range)
-                } else if let (Some(true), Some((s, e, _))) = (result["defaultBehavior"].as_bool(), crate::codekeys::word_at(&tab.text, idx)) {
+                } else if let (Some(true), Some((s, e, _))) = (
+                    result["defaultBehavior"].as_bool(),
+                    crate::codekeys::word_at(&tab.text, idx),
+                ) {
                     (s, e)
                 } else {
                     self.status = "This can't be renamed".into();
                     return;
                 };
                 let old: String = tab.text.chars().skip(start).take(end - start).collect();
-                let name = result["placeholder"].as_str().map_or(old.clone(), String::from);
-                self.lsp.rename = Some(Rename { doc, start, name, old, focus: true, places: None });
+                let name = result["placeholder"]
+                    .as_str()
+                    .map_or(old.clone(), String::from);
+                self.lsp.rename = Some(Rename {
+                    doc,
+                    start,
+                    name,
+                    old,
+                    focus: true,
+                    places: None,
+                });
             }
-            Ask::Rename { name } => match self.apply_workspace_edit(result, &format!("Rename to {name}"), true) {
-                Ok(0) => self.status = "Nothing to rename".into(),
-                Ok(n) if self.lsp.plan.is_none() => self.status = format!("Renamed {n} places to {name}"),
-                Ok(_) => {}
-                Err(e) => self.status = format!("Error: {e}"),
-            },
+            Ask::Rename { name } => {
+                match self.apply_workspace_edit(result, &format!("Rename to {name}"), true) {
+                    Ok(0) => self.status = "Nothing to rename".into(),
+                    Ok(n) if self.lsp.plan.is_none() => {
+                        self.status = format!("Renamed {n} places to {name}")
+                    }
+                    Ok(_) => {}
+                    Err(e) => self.status = format!("Error: {e}"),
+                }
+            }
             Ask::Format { doc, text } => {
                 let Some(tab) = self.tab(&doc) else { return };
                 if tab.text != text {
-                    self.status = "The file changed while it was being formatted. Try again.".into();
+                    self.status =
+                        "The file changed while it was being formatted. Try again.".into();
                     return;
                 }
                 let edits = text::edits(&text, result);
-                self.status = if edits.iter().all(|e| text.chars().skip(e.start).take(e.end - e.start).eq(e.text.chars())) { "Already formatted".into() } else { "Formatted".into() };
+                self.status = if edits.iter().all(|e| {
+                    text.chars()
+                        .skip(e.start)
+                        .take(e.end - e.start)
+                        .eq(e.text.chars())
+                }) {
+                    "Already formatted".into()
+                } else {
+                    "Formatted".into()
+                };
                 self.edit_doc(&doc, &edits);
             }
             Ask::Actions { key } => {
-                let Some(p) = self.lsp.picker.as_mut().filter(|p| p.title == ui::ACTIONS) else { return };
+                let Some(p) = self.lsp.picker.as_mut().filter(|p| p.title == ui::ACTIONS) else {
+                    return;
+                };
                 p.waiting = false;
-                for a in result.as_array().into_iter().flatten().filter(|a| a["disabled"].is_null()) {
-                    let kind = a["kind"].as_str().unwrap_or_default().split('.').next().unwrap_or_default().to_string();
+                for a in result
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|a| a["disabled"].is_null())
+                {
+                    let kind = a["kind"]
+                        .as_str()
+                        .unwrap_or_default()
+                        .split('.')
+                        .next()
+                        .unwrap_or_default()
+                        .to_string();
                     p.entries.push(Entry {
                         label: a["title"].as_str().unwrap_or_default().to_string(),
                         detail: kind.clone(),
-                        icon: if kind == "quickfix" { crate::icons::BOLT } else { crate::icons::EDIT },
+                        icon: if kind == "quickfix" {
+                            crate::icons::BOLT
+                        } else {
+                            crate::icons::EDIT
+                        },
                         run: Run::Action(key.clone(), a.clone()),
                     });
                 }
@@ -955,17 +1356,41 @@ impl Gui {
             Ask::Outline { doc } => self.outline_answer(&doc, result),
             Ask::Symbols { query } => self.symbols_answer(&query, result),
             Ask::Prepare { calls, key } => {
-                let root: Vec<Node> = result.as_array().into_iter().flatten().filter_map(node).collect();
+                let root: Vec<Node> = result
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(node)
+                    .collect();
                 if root.is_empty() {
-                    self.status = if calls { "No function here".into() } else { "No type here".into() };
+                    self.status = if calls {
+                        "No function here".into()
+                    } else {
+                        "No type here".into()
+                    };
                     return;
                 }
                 self.lsp.serial += 1;
-                self.lsp.panel = Some(Panel::Hierarchy { calls, up: true, key, root, serial: self.lsp.serial });
+                self.lsp.panel = Some(Panel::Hierarchy {
+                    calls,
+                    up: true,
+                    key,
+                    root,
+                    serial: self.lsp.serial,
+                });
                 self.expand_node(&[0]);
             }
             Ask::Children { trail, serial } => {
-                let Some(Panel::Hierarchy { calls, up, root, serial: s, .. }) = &mut self.lsp.panel else { return };
+                let Some(Panel::Hierarchy {
+                    calls,
+                    up,
+                    root,
+                    serial: s,
+                    ..
+                }) = &mut self.lsp.panel
+                else {
+                    return;
+                };
                 if *s != serial {
                     return;
                 }
@@ -992,22 +1417,43 @@ impl Gui {
                     n.children = Some(children);
                 }
             }
-            Ask::Highlights { doc, idx, change_all } => {
+            Ask::Highlights {
+                doc,
+                idx,
+                change_all,
+            } => {
                 let Some(tab) = self.tab(&doc) else { return };
-                let places: Vec<(usize, usize)> = result.as_array().into_iter().flatten().map(|h| text::range(&tab.text, &h["range"])).collect();
+                let places: Vec<(usize, usize)> = result
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|h| text::range(&tab.text, &h["range"]))
+                    .collect();
                 if !change_all {
                     self.lsp.highlights = Some((doc, tab.text.clone(), places));
                     return;
                 }
-                let Some((s, e)) = places.iter().find(|(s, e)| (*s..=*e).contains(&idx)).copied() else {
+                let Some((s, e)) = places
+                    .iter()
+                    .find(|(s, e)| (*s..=*e).contains(&idx))
+                    .copied()
+                else {
                     self.status = "No symbol here".into();
                     return;
                 };
                 let old: String = tab.text.chars().skip(s).take(e - s).collect();
-                self.lsp.rename = Some(Rename { doc, start: s, name: old.clone(), old, focus: true, places: Some(places) });
+                self.lsp.rename = Some(Rename {
+                    doc,
+                    start: s,
+                    name: old.clone(),
+                    old,
+                    focus: true,
+                    places: Some(places),
+                });
             }
             Ask::WillRename { from, to } => {
-                if error.is_none() && !result.is_null()
+                if error.is_none()
+                    && !result.is_null()
                     && let Err(e) = self.apply_workspace_edit(result, "Update imports", false)
                 {
                     self.status = format!("Error: imports were not updated ({e})");
@@ -1021,14 +1467,27 @@ impl Gui {
     // ---- places ----------------------------------------------------------------
 
     #[allow(clippy::too_many_arguments)]
-    fn show_locations(&mut self, key: &Key, doc: Doc, idx: usize, what: What, show: Show, name: String, mut found: Vec<Location>) {
+    fn show_locations(
+        &mut self,
+        key: &Key,
+        doc: Doc,
+        idx: usize,
+        what: What,
+        show: Show,
+        name: String,
+        mut found: Vec<Location>,
+    ) {
         let mut paths: Vec<&PathBuf> = found.iter().map(|l| &l.path).collect();
         paths.dedup();
         for path in paths {
             if !matches!(self.doc_for(path), Doc::External(_)) {
                 continue;
             }
-            let owners = self.lsp.owners.entry(path.to_string_lossy().into_owned()).or_default();
+            let owners = self
+                .lsp
+                .owners
+                .entry(path.to_string_lossy().into_owned())
+                .or_default();
             if !owners.contains(key) {
                 owners.push(key.clone());
             }
@@ -1037,9 +1496,16 @@ impl Gui {
             self.status = format!("No {} found for {name}", what.noun());
             return;
         }
-        let (here, line) = (self.doc_file(&doc), self.tab(&doc).map_or(0, |t| text::to_lsp(&t.text, idx).0));
+        let (here, line) = (
+            self.doc_file(&doc),
+            self.tab(&doc).map_or(0, |t| text::to_lsp(&t.text, idx).0),
+        );
         // On the definition itself, F12 shows where it is used (as VS Code does).
-        if what == What::Definition && show == Show::Go && found.len() == 1 && Some(&found[0].path) == here.as_ref() {
+        if what == What::Definition
+            && show == Show::Go
+            && found.len() == 1
+            && Some(&found[0].path) == here.as_ref()
+        {
             let on = self.tab(&doc).is_some_and(|t| {
                 let p = text::to_lsp(&t.text, idx);
                 found[0].start <= p && p <= found[0].end
@@ -1051,7 +1517,9 @@ impl Gui {
         }
         // "Go to" never offers the place the caret is already on.
         if show == Show::Go && found.len() > 1 {
-            let p = self.tab(&doc).map_or((0, 0), |t| text::to_lsp(&t.text, idx));
+            let p = self
+                .tab(&doc)
+                .map_or((0, 0), |t| text::to_lsp(&t.text, idx));
             found.retain(|l| Some(&l.path) != here.as_ref() || p < l.start || l.end < p);
         }
         if show == Show::Go && found.len() == 1 {
@@ -1061,20 +1529,40 @@ impl Gui {
         }
         self.fill_previews(&mut found);
         let n = found.len();
-        let title = format!("{n} {}{} of {name}", what.noun(), if n == 1 { "" } else { "s" });
+        let title = format!(
+            "{n} {}{} of {name}",
+            what.noun(),
+            if n == 1 { "" } else { "s" }
+        );
         if show == Show::Panel {
-            self.lsp.panel = Some(Panel::References { title, locations: found });
+            self.lsp.panel = Some(Panel::References {
+                title,
+                locations: found,
+            });
         } else {
-            self.lsp.peek = Some(Peek { doc, line, title, locations: found, selected: 0, texts: HashMap::new() });
+            self.lsp.peek = Some(Peek {
+                doc,
+                line,
+                title,
+                locations: found,
+                selected: 0,
+                texts: HashMap::new(),
+            });
         }
     }
 
     /// Text of a file: the open tab, otherwise the disk.
     pub fn current_text(&self, path: &Path) -> Option<String> {
-        if let Some(t) = self.tabs.iter().find(|t| t.loaded && self.doc_file(&t.doc).as_deref() == Some(path)) {
+        if let Some(t) = self
+            .tabs
+            .iter()
+            .find(|t| t.loaded && self.doc_file(&t.doc).as_deref() == Some(path))
+        {
             return Some(t.text.clone());
         }
-        std::fs::metadata(path).ok().filter(|m| m.is_file() && m.len() < MAX_TEXT as u64)?;
+        std::fs::metadata(path)
+            .ok()
+            .filter(|m| m.is_file() && m.len() < MAX_TEXT as u64)?;
         std::fs::read_to_string(path).ok()
     }
 
@@ -1086,7 +1574,15 @@ impl Gui {
                     Doc::File { path, .. } => path,
                     _ => l.path.to_string_lossy().into_owned(),
                 };
-                last = Some((l.path.clone(), label, self.current_text(&l.path).unwrap_or_default().lines().map(String::from).collect()));
+                last = Some((
+                    l.path.clone(),
+                    label,
+                    self.current_text(&l.path)
+                        .unwrap_or_default()
+                        .lines()
+                        .map(String::from)
+                        .collect(),
+                ));
             }
             if let Some((_, label, lines)) = &last {
                 l.preview = lines.get(l.start.0).cloned().unwrap_or_default();
@@ -1117,11 +1613,21 @@ impl Gui {
 
     /// Back (or forward) to where the last jump started.
     pub fn go_back(&mut self, forward: bool) {
-        let Some((doc, at)) = (if forward { self.lsp.forward.pop() } else { self.lsp.back.pop() }) else { return };
+        let Some((doc, at)) = (if forward {
+            self.lsp.forward.pop()
+        } else {
+            self.lsp.back.pop()
+        }) else {
+            return;
+        };
         if let Some(now) = self.active_doc()
             && let Some(c) = self.tab(&now).and_then(|t| t.cursor)
         {
-            if forward { self.lsp.back.push((now, c)) } else { self.lsp.forward.push((now, c)) }
+            if forward {
+                self.lsp.back.push((now, c))
+            } else {
+                self.lsp.forward.push((now, c))
+            }
         }
         self.open(doc.clone());
         let p = self.tab(&doc).map_or((0, 0), |t| text::to_lsp(&t.text, at));
@@ -1131,10 +1637,22 @@ impl Gui {
     // ---- questions -------------------------------------------------------------
 
     /// Sends a question about a place in a document. False if no server can answer it.
-    fn ask_at(&mut self, doc: &Doc, idx: usize, feature: &str, method: &str, extra: Value, ask: impl FnOnce(&Key) -> Ask) -> bool {
-        let Some(key) = self.client_for(doc, feature) else { return false };
+    fn ask_at(
+        &mut self,
+        doc: &Doc,
+        idx: usize,
+        feature: &str,
+        method: &str,
+        extra: Value,
+        ask: impl FnOnce(&Key) -> Ask,
+    ) -> bool {
+        let Some(key) = self.client_for(doc, feature) else {
+            return false;
+        };
         self.lsp_sync(true);
-        let (Some(path), Some(tab)) = (self.doc_file(doc), self.tab(doc)) else { return false };
+        let (Some(path), Some(tab)) = (self.doc_file(doc), self.tab(doc)) else {
+            return false;
+        };
         let mut params = json!({"textDocument": {"uri": text::uri(&path)}, "position": text::pos(&tab.text, idx)});
         for (k, v) in extra.as_object().into_iter().flatten() {
             params[k] = v.clone();
@@ -1147,10 +1665,30 @@ impl Gui {
     }
 
     pub fn ask_locations(&mut self, doc: &Doc, idx: usize, what: What, show: Show) {
-        let name = self.tab(doc).and_then(|t| crate::codekeys::word_at(&t.text, idx)).map_or("this place".into(), |(_, _, w)| w);
-        let extra = if what == What::References { json!({"context": {"includeDeclaration": true}}) } else { Value::Null };
-        let ask = Ask::Locations { doc: doc.clone(), idx, what, show, name };
-        if !self.ask_at(doc, idx, what.method(), &format!("textDocument/{}", what.method()), extra, |_| ask) {
+        let name = self
+            .tab(doc)
+            .and_then(|t| crate::codekeys::word_at(&t.text, idx))
+            .map_or("this place".into(), |(_, _, w)| w);
+        let extra = if what == What::References {
+            json!({"context": {"includeDeclaration": true}})
+        } else {
+            Value::Null
+        };
+        let ask = Ask::Locations {
+            doc: doc.clone(),
+            idx,
+            what,
+            show,
+            name,
+        };
+        if !self.ask_at(
+            doc,
+            idx,
+            what.method(),
+            &format!("textDocument/{}", what.method()),
+            extra,
+            |_| ask,
+        ) {
             self.status = self.why_not(doc);
             self.lsp.dismissed.clear();
         }
@@ -1170,9 +1708,13 @@ impl Gui {
 
     /// Why nothing runs for this file, and what to do about it.
     fn why_no_server(&self, doc: &Doc) -> String {
-        let Doc::File { repo, path } = doc else { return "No language server is running for this file".into() };
+        let Doc::File { repo, path } = doc else {
+            return "No language server is running for this file".into();
+        };
         let wanted = servers::for_file(path);
-        let Some((s, _)) = wanted.first() else { return "ProBook knows no language server for this kind of file".into() };
+        let Some((s, _)) = wanted.first() else {
+            return "ProBook knows no language server for this kind of file".into();
+        };
         if self.lsp.installing.contains(s.id) {
             format!("{} is still being installed", s.name)
         } else if self.lsp.errors.contains_key(s.id) {
@@ -1187,8 +1729,19 @@ impl Gui {
     }
 
     pub fn expand_node(&mut self, trail: &[usize]) {
-        let Some(Panel::Hierarchy { calls, up, key, root, serial }) = &mut self.lsp.panel else { return };
-        let Some(n) = node_at(root, trail) else { return };
+        let Some(Panel::Hierarchy {
+            calls,
+            up,
+            key,
+            root,
+            serial,
+        }) = &mut self.lsp.panel
+        else {
+            return;
+        };
+        let Some(n) = node_at(root, trail) else {
+            return;
+        };
         n.open = !n.open;
         if !n.open || n.children.is_some() {
             return;
@@ -1199,7 +1752,13 @@ impl Gui {
             (false, true) => "typeHierarchy/supertypes",
             (false, false) => "typeHierarchy/subtypes",
         };
-        let (item, ask) = (n.raw.clone(), Ask::Children { trail: trail.to_vec(), serial: *serial });
+        let (item, ask) = (
+            n.raw.clone(),
+            Ask::Children {
+                trail: trail.to_vec(),
+                serial: *serial,
+            },
+        );
         if let Some(c) = self.lsp.clients.get_mut(key) {
             c.request(method, json!({"item": item}), ask);
         }
@@ -1208,7 +1767,10 @@ impl Gui {
     pub fn flip_hierarchy(&mut self, new_up: bool) {
         self.lsp.serial += 1;
         let next = self.lsp.serial;
-        if let Some(Panel::Hierarchy { up, root, serial, .. }) = &mut self.lsp.panel {
+        if let Some(Panel::Hierarchy {
+            up, root, serial, ..
+        }) = &mut self.lsp.panel
+        {
             *up = new_up;
             *serial = next;
             for n in root.iter_mut() {
@@ -1222,16 +1784,32 @@ impl Gui {
     // ---- symbol lists ----------------------------------------------------------
 
     fn outline_answer(&mut self, doc: &Doc, result: &Value) {
-        let Some(path) = self.doc_file(doc) else { return };
+        let Some(path) = self.doc_file(doc) else {
+            return;
+        };
         fn walk(v: &Value, depth: usize, path: &Path, out: &mut Vec<Entry>) {
             for s in v.as_array().into_iter().flatten() {
-                let r = if s["selectionRange"].is_object() { &s["selectionRange"] } else { &s["location"]["range"] };
+                let r = if s["selectionRange"].is_object() {
+                    &s["selectionRange"]
+                } else {
+                    &s["location"]["range"]
+                };
                 let kind = s["kind"].as_u64().unwrap_or(0);
                 out.push(Entry {
-                    label: format!("{}{}", "    ".repeat(depth), s["name"].as_str().unwrap_or_default()),
+                    label: format!(
+                        "{}{}",
+                        "    ".repeat(depth),
+                        s["name"].as_str().unwrap_or_default()
+                    ),
                     detail: ui::symbol_kind(kind).to_string(),
                     icon: ui::symbol_icon(kind),
-                    run: Run::Go(Location { path: path.to_path_buf(), start: text::point(&r["start"]), end: text::point(&r["end"]), preview: String::new(), label: String::new() }),
+                    run: Run::Go(Location {
+                        path: path.to_path_buf(),
+                        start: text::point(&r["start"]),
+                        end: text::point(&r["end"]),
+                        preview: String::new(),
+                        label: String::new(),
+                    }),
                 });
                 walk(&s["children"], depth + 1, path, out);
             }
@@ -1244,9 +1822,17 @@ impl Gui {
 
     pub fn ask_symbols(&mut self, query: &str) {
         let Some(doc) = self.active_doc() else { return };
-        let Some(key) = self.client_for(&doc, "workspaceSymbol") else { return };
+        let Some(key) = self.client_for(&doc, "workspaceSymbol") else {
+            return;
+        };
         if let Some(c) = self.lsp.clients.get_mut(&key) {
-            c.request("workspace/symbol", json!({"query": query}), Ask::Symbols { query: query.to_string() });
+            c.request(
+                "workspace/symbol",
+                json!({"query": query}),
+                Ask::Symbols {
+                    query: query.to_string(),
+                },
+            );
         }
     }
 
@@ -1260,13 +1846,27 @@ impl Gui {
                 let l = location(&s["location"])?;
                 let place = match self.doc_for(&l.path) {
                     Doc::File { path, .. } => path,
-                    _ => l.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+                    _ => l
+                        .path
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_default(),
                 };
                 let kind = s["kind"].as_u64().unwrap_or(0);
-                Some(Entry { label: s["name"].as_str()?.to_string(), detail: place, icon: ui::symbol_icon(kind), run: Run::Go(l) })
+                Some(Entry {
+                    label: s["name"].as_str()?.to_string(),
+                    detail: place,
+                    icon: ui::symbol_icon(kind),
+                    run: Run::Go(l),
+                })
             })
             .collect();
-        if let Some(p) = self.lsp.picker.as_mut().filter(|p| p.live && p.asked == query) {
+        if let Some(p) = self
+            .lsp
+            .picker
+            .as_mut()
+            .filter(|p| p.live && p.asked == query)
+        {
             p.waiting = false;
             p.selected = 0;
             p.entries = entries;
@@ -1276,9 +1876,15 @@ impl Gui {
 
 /// Is the path one of the files the repository lists (tracked or new, not ignored)?
 fn r_has(repos: &[Value], name: &str, path: &Path, root: &Path) -> bool {
-    let Ok(rel) = path.strip_prefix(root) else { return false };
+    let Ok(rel) = path.strip_prefix(root) else {
+        return false;
+    };
     let rel = rel.to_string_lossy();
-    repos.iter().find(|r| r["name"].as_str() == Some(name)).and_then(|r| r["files"].as_array()).is_some_and(|f| f.iter().any(|v| v.as_str() == Some(&*rel)))
+    repos
+        .iter()
+        .find(|r| r["name"].as_str() == Some(name))
+        .and_then(|r| r["files"].as_array())
+        .is_some_and(|f| f.iter().any(|v| v.as_str() == Some(&*rel)))
 }
 
 #[cfg(test)]

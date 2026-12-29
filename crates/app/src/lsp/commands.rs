@@ -63,42 +63,178 @@ const NONE: Modifiers = Modifiers::NONE;
 const CTRL: Modifiers = Modifiers::COMMAND;
 const SHIFT: Modifiers = Modifiers::SHIFT;
 const ALT: Modifiers = Modifiers::ALT;
-const CTRL_SHIFT: Modifiers = Modifiers { shift: true, ..Modifiers::COMMAND };
-const SHIFT_ALT: Modifiers = Modifiers { shift: true, ..Modifiers::ALT };
+const CTRL_SHIFT: Modifiers = Modifiers {
+    shift: true,
+    ..Modifiers::COMMAND
+};
+const SHIFT_ALT: Modifiers = Modifiers {
+    shift: true,
+    ..Modifiers::ALT
+};
 
-const fn spec(cmd: Cmd, label: &'static str, shortcut: Option<(Modifiers, K)>, feature: &'static str) -> Spec {
-    Spec { cmd, label, shortcut, feature }
+const fn spec(
+    cmd: Cmd,
+    label: &'static str,
+    shortcut: Option<(Modifiers, K)>,
+    feature: &'static str,
+) -> Spec {
+    Spec {
+        cmd,
+        label,
+        shortcut,
+        feature,
+    }
 }
 
 pub static COMMANDS: &[Spec] = &[
-    spec(Cmd::Definition, "Go to definition", Some((NONE, K::F12)), "definition"),
+    spec(
+        Cmd::Definition,
+        "Go to definition",
+        Some((NONE, K::F12)),
+        "definition",
+    ),
     spec(Cmd::Declaration, "Go to declaration", None, "declaration"),
-    spec(Cmd::TypeDefinition, "Go to type definition", None, "typeDefinition"),
-    spec(Cmd::Implementations, "Go to implementations", Some((CTRL, K::F12)), "implementation"),
-    spec(Cmd::References, "Go to references", Some((SHIFT, K::F12)), "references"),
-    spec(Cmd::PeekDefinition, "Peek definition", Some((ALT, K::F12)), "definition"),
-    spec(Cmd::PeekDeclaration, "Peek declaration", None, "declaration"),
-    spec(Cmd::PeekTypeDefinition, "Peek type definition", None, "typeDefinition"),
-    spec(Cmd::PeekImplementations, "Peek implementations", None, "implementation"),
+    spec(
+        Cmd::TypeDefinition,
+        "Go to type definition",
+        None,
+        "typeDefinition",
+    ),
+    spec(
+        Cmd::Implementations,
+        "Go to implementations",
+        Some((CTRL, K::F12)),
+        "implementation",
+    ),
+    spec(
+        Cmd::References,
+        "Go to references",
+        Some((SHIFT, K::F12)),
+        "references",
+    ),
+    spec(
+        Cmd::PeekDefinition,
+        "Peek definition",
+        Some((ALT, K::F12)),
+        "definition",
+    ),
+    spec(
+        Cmd::PeekDeclaration,
+        "Peek declaration",
+        None,
+        "declaration",
+    ),
+    spec(
+        Cmd::PeekTypeDefinition,
+        "Peek type definition",
+        None,
+        "typeDefinition",
+    ),
+    spec(
+        Cmd::PeekImplementations,
+        "Peek implementations",
+        None,
+        "implementation",
+    ),
     spec(Cmd::PeekReferences, "Peek references", None, "references"),
-    spec(Cmd::FindReferences, "Find all references", Some((SHIFT_ALT, K::F12)), "references"),
-    spec(Cmd::FindImplementations, "Find all implementations", None, "implementation"),
-    spec(Cmd::CallHierarchy, "Show call hierarchy", Some((SHIFT_ALT, K::H)), "callHierarchy"),
-    spec(Cmd::TypeHierarchy, "Show type hierarchy", None, "typeHierarchy"),
+    spec(
+        Cmd::FindReferences,
+        "Find all references",
+        Some((SHIFT_ALT, K::F12)),
+        "references",
+    ),
+    spec(
+        Cmd::FindImplementations,
+        "Find all implementations",
+        None,
+        "implementation",
+    ),
+    spec(
+        Cmd::CallHierarchy,
+        "Show call hierarchy",
+        Some((SHIFT_ALT, K::H)),
+        "callHierarchy",
+    ),
+    spec(
+        Cmd::TypeHierarchy,
+        "Show type hierarchy",
+        None,
+        "typeHierarchy",
+    ),
     spec(Cmd::Rename, "Rename symbol", Some((NONE, K::F2)), "rename"),
-    spec(Cmd::ChangeAll, "Change all occurrences", Some((CTRL, K::F2)), "documentHighlight"),
-    spec(Cmd::Format, "Format document", Some((CTRL_SHIFT, K::I)), "documentFormatting"),
-    spec(Cmd::FormatSelection, "Format selection", None, "documentRangeFormatting"),
-    spec(Cmd::Refactor, "Refactor…", Some((CTRL_SHIFT, K::R)), "codeAction"),
+    spec(
+        Cmd::ChangeAll,
+        "Change all occurrences",
+        Some((CTRL, K::F2)),
+        "documentHighlight",
+    ),
+    spec(
+        Cmd::Format,
+        "Format document",
+        Some((CTRL_SHIFT, K::I)),
+        "documentFormatting",
+    ),
+    spec(
+        Cmd::FormatSelection,
+        "Format selection",
+        None,
+        "documentRangeFormatting",
+    ),
+    spec(
+        Cmd::Refactor,
+        "Refactor…",
+        Some((CTRL_SHIFT, K::R)),
+        "codeAction",
+    ),
     spec(Cmd::SourceAction, "Source action…", None, "codeAction"),
-    spec(Cmd::QuickFix, "Quick fix…", Some((CTRL, K::Period)), "codeAction"),
-    spec(Cmd::Outline, "Go to symbol in file…", Some((CTRL_SHIFT, K::O)), "documentSymbol"),
-    spec(Cmd::Symbols, "Go to symbol in project…", Some((CTRL_SHIFT, K::T)), "workspaceSymbol"),
-    spec(Cmd::Hover, "Show type and documentation", Some((ALT, K::Enter)), "hover"),
-    spec(Cmd::Suggest, "Show suggestions", Some((CTRL, K::Space)), "completion"),
-    spec(Cmd::ParameterHints, "Show parameter hints", Some((CTRL_SHIFT, K::Space)), "signatureHelp"),
-    spec(Cmd::NextProblem, "Go to next problem", Some((NONE, K::F8)), ""),
-    spec(Cmd::PreviousProblem, "Go to previous problem", Some((SHIFT, K::F8)), ""),
+    spec(
+        Cmd::QuickFix,
+        "Quick fix…",
+        Some((CTRL, K::Period)),
+        "codeAction",
+    ),
+    spec(
+        Cmd::Outline,
+        "Go to symbol in file…",
+        Some((CTRL_SHIFT, K::O)),
+        "documentSymbol",
+    ),
+    spec(
+        Cmd::Symbols,
+        "Go to symbol in project…",
+        Some((CTRL_SHIFT, K::T)),
+        "workspaceSymbol",
+    ),
+    spec(
+        Cmd::Hover,
+        "Show type and documentation",
+        Some((ALT, K::Enter)),
+        "hover",
+    ),
+    spec(
+        Cmd::Suggest,
+        "Show suggestions",
+        Some((CTRL, K::Space)),
+        "completion",
+    ),
+    spec(
+        Cmd::ParameterHints,
+        "Show parameter hints",
+        Some((CTRL_SHIFT, K::Space)),
+        "signatureHelp",
+    ),
+    spec(
+        Cmd::NextProblem,
+        "Go to next problem",
+        Some((NONE, K::F8)),
+        "",
+    ),
+    spec(
+        Cmd::PreviousProblem,
+        "Go to previous problem",
+        Some((SHIFT, K::F8)),
+        "",
+    ),
     spec(Cmd::Problems, "Show problems", Some((CTRL_SHIFT, K::M)), ""),
     spec(Cmd::Back, "Go back", Some((ALT, K::ArrowLeft)), ""),
     spec(Cmd::Forward, "Go forward", Some((ALT, K::ArrowRight)), ""),
@@ -107,10 +243,25 @@ pub static COMMANDS: &[Spec] = &[
     spec(Cmd::OpenChanges, "Open changes", None, ""),
     spec(Cmd::FileHistory, "File history", None, ""),
     spec(Cmd::Blame, "Toggle git blame", None, ""),
-    spec(Cmd::CiteComments, "Toggle comments above cited code", None, ""),
-    spec(Cmd::UndoRefactoring, "Undo last refactoring across files", None, ""),
+    spec(
+        Cmd::CiteComments,
+        "Toggle comments above cited code",
+        None,
+        "",
+    ),
+    spec(
+        Cmd::UndoRefactoring,
+        "Undo last refactoring across files",
+        None,
+        "",
+    ),
     spec(Cmd::Restart, "Restart language servers", None, ""),
-    spec(Cmd::Palette, "Command palette…", Some((CTRL_SHIFT, K::P)), ""),
+    spec(
+        Cmd::Palette,
+        "Command palette…",
+        Some((CTRL_SHIFT, K::P)),
+        "",
+    ),
 ];
 
 pub fn find(cmd: Cmd) -> Option<&'static Spec> {
@@ -123,7 +274,9 @@ impl Cmd {
             Cmd::Definition | Cmd::PeekDefinition => icons::ARROW_FORWARD,
             Cmd::Declaration | Cmd::PeekDeclaration => icons::BOOKMARK,
             Cmd::TypeDefinition | Cmd::PeekTypeDefinition => icons::DATA_OBJECT,
-            Cmd::Implementations | Cmd::PeekImplementations | Cmd::FindImplementations => icons::DEPLOYED_CODE,
+            Cmd::Implementations | Cmd::PeekImplementations | Cmd::FindImplementations => {
+                icons::DEPLOYED_CODE
+            }
             Cmd::References | Cmd::PeekReferences => icons::LINK,
             Cmd::FindReferences | Cmd::Symbols => icons::SEARCH,
             Cmd::CallHierarchy | Cmd::TypeHierarchy => icons::ACCOUNT_TREE,
@@ -151,7 +304,9 @@ impl Cmd {
 
 impl Spec {
     pub fn keys(&self) -> String {
-        let Some((m, k)) = self.shortcut else { return String::new() };
+        let Some((m, k)) = self.shortcut else {
+            return String::new();
+        };
         let mut s = String::new();
         for (on, name) in [(m.command, "Ctrl+"), (m.shift, "Shift+"), (m.alt, "Alt+")] {
             if on {
@@ -178,8 +333,18 @@ pub fn take(i: &mut egui::InputState, modifiers: Modifiers, key: K) -> bool {
 impl Gui {
     /// Shortcuts of the code editor. Runs before the general ones, which ignore extra Shift keys.
     pub fn code_shortcuts(&mut self, ctx: &egui::Context) {
-        let Some(doc) = self.active_doc().filter(|d| matches!(d, Doc::File { .. } | Doc::External(_))) else { return };
-        if self.dialog.is_some() || self.spot.is_some() || self.lsp.picker.is_some() || self.lsp.plan.is_some() || self.tab(&doc).is_none() {
+        let Some(doc) = self
+            .active_doc()
+            .filter(|d| matches!(d, Doc::File { .. } | Doc::External(_)))
+        else {
+            return;
+        };
+        if self.dialog.is_some()
+            || self.spot.is_some()
+            || self.lsp.picker.is_some()
+            || self.lsp.plan.is_some()
+            || self.tab(&doc).is_none()
+        {
             return;
         }
         // Another text field (search, inline rename) keeps its own keys.
@@ -187,7 +352,11 @@ impl Gui {
         if ctx.memory(|m| m.focused().is_some_and(|f| f != id)) && ctx.text_edit_focused() {
             return;
         }
-        let hit = ctx.input_mut(|i| COMMANDS.iter().find(|s| s.shortcut.is_some_and(|(m, k)| take(i, m, k))));
+        let hit = ctx.input_mut(|i| {
+            COMMANDS
+                .iter()
+                .find(|s| s.shortcut.is_some_and(|(m, k)| take(i, m, k)))
+        });
         if let Some(s) = hit {
             let (caret, sel) = self.caret(&doc);
             self.run_code_command(s.cmd, &doc, caret, sel);
@@ -196,7 +365,8 @@ impl Gui {
 
     /// Caret and selection of a document as char positions.
     pub fn caret(&self, doc: &Doc) -> (usize, Option<super::Span>) {
-        let range = egui::TextEdit::load_state(self.context(), editor_id(doc)).and_then(|s| s.cursor.char_range());
+        let range = egui::TextEdit::load_state(self.context(), editor_id(doc))
+            .and_then(|s| s.cursor.char_range());
         match range {
             Some(r) => {
                 let (p, q) = (usize::from(r.primary.index), usize::from(r.secondary.index));
@@ -213,7 +383,18 @@ impl Gui {
             self.status = self.why_not(doc);
             return;
         }
-        if matches!(doc, Doc::External(_)) && matches!(cmd, Cmd::Rename | Cmd::ChangeAll | Cmd::Format | Cmd::FormatSelection | Cmd::Refactor | Cmd::SourceAction | Cmd::QuickFix) {
+        if matches!(doc, Doc::External(_))
+            && matches!(
+                cmd,
+                Cmd::Rename
+                    | Cmd::ChangeAll
+                    | Cmd::Format
+                    | Cmd::FormatSelection
+                    | Cmd::Refactor
+                    | Cmd::SourceAction
+                    | Cmd::QuickFix
+            )
+        {
             self.status = "This file belongs to a library and is read-only".into();
             return;
         }
@@ -232,14 +413,45 @@ impl Gui {
             Cmd::FindReferences => self.ask_locations(doc, at, References, Show::Panel),
             Cmd::FindImplementations => self.ask_locations(doc, at, Implementation, Show::Panel),
             Cmd::CallHierarchy => {
-                self.ask_at(doc, at, "callHierarchy", "textDocument/prepareCallHierarchy", Value::Null, |k| Ask::Prepare { calls: true, key: k.clone() });
+                self.ask_at(
+                    doc,
+                    at,
+                    "callHierarchy",
+                    "textDocument/prepareCallHierarchy",
+                    Value::Null,
+                    |k| Ask::Prepare {
+                        calls: true,
+                        key: k.clone(),
+                    },
+                );
             }
             Cmd::TypeHierarchy => {
-                self.ask_at(doc, at, "typeHierarchy", "textDocument/prepareTypeHierarchy", Value::Null, |k| Ask::Prepare { calls: false, key: k.clone() });
+                self.ask_at(
+                    doc,
+                    at,
+                    "typeHierarchy",
+                    "textDocument/prepareTypeHierarchy",
+                    Value::Null,
+                    |k| Ask::Prepare {
+                        calls: false,
+                        key: k.clone(),
+                    },
+                );
             }
             Cmd::Rename => self.start_rename(doc, at),
             Cmd::ChangeAll => {
-                self.ask_at(doc, at, "documentHighlight", "textDocument/documentHighlight", Value::Null, |_| Ask::Highlights { doc: doc.clone(), idx: at, change_all: true });
+                self.ask_at(
+                    doc,
+                    at,
+                    "documentHighlight",
+                    "textDocument/documentHighlight",
+                    Value::Null,
+                    |_| Ask::Highlights {
+                        doc: doc.clone(),
+                        idx: at,
+                        change_all: true,
+                    },
+                );
             }
             Cmd::Format => self.format(doc, None),
             Cmd::FormatSelection => match sel {
@@ -250,18 +462,47 @@ impl Gui {
             Cmd::SourceAction => self.ask_actions(doc, sel.unwrap_or((at, at)), Some("source")),
             Cmd::QuickFix => self.ask_actions(doc, sel.unwrap_or((at, at)), None),
             Cmd::Outline => {
-                self.lsp.picker = Some(Picker { title: OUTLINE, query: String::new(), selected: 0, entries: vec![], live: false, asked: String::new(), waiting: true });
-                self.ask_at(doc, at, "documentSymbol", "textDocument/documentSymbol", Value::Null, |_| Ask::Outline { doc: doc.clone() });
+                self.lsp.picker = Some(Picker {
+                    title: OUTLINE,
+                    query: String::new(),
+                    selected: 0,
+                    entries: vec![],
+                    live: false,
+                    asked: String::new(),
+                    waiting: true,
+                });
+                self.ask_at(
+                    doc,
+                    at,
+                    "documentSymbol",
+                    "textDocument/documentSymbol",
+                    Value::Null,
+                    |_| Ask::Outline { doc: doc.clone() },
+                );
             }
             Cmd::Symbols => {
-                self.lsp.picker = Some(Picker { title: SYMBOLS, query: String::new(), selected: 0, entries: vec![], live: true, asked: String::new(), waiting: false });
+                self.lsp.picker = Some(Picker {
+                    title: SYMBOLS,
+                    query: String::new(),
+                    selected: 0,
+                    entries: vec![],
+                    live: true,
+                    asked: String::new(),
+                    waiting: false,
+                });
             }
             Cmd::Hover => self.show_hover(doc, at, true),
             Cmd::Suggest => self.ask_completion(doc, at, None),
             Cmd::ParameterHints => self.ask_signature(doc, at),
             Cmd::NextProblem => self.step_problem(doc, at, true),
             Cmd::PreviousProblem => self.step_problem(doc, at, false),
-            Cmd::Problems => self.lsp.panel = if matches!(self.lsp.panel, Some(Panel::Problems)) { None } else { Some(Panel::Problems) },
+            Cmd::Problems => {
+                self.lsp.panel = if matches!(self.lsp.panel, Some(Panel::Problems)) {
+                    None
+                } else {
+                    Some(Panel::Problems)
+                }
+            }
             Cmd::Back => self.go_back(false),
             Cmd::Forward => self.go_back(true),
             Cmd::RunFile => self.run_file(doc, false),
@@ -270,7 +511,7 @@ impl Gui {
             Cmd::FileHistory => self.open_timeline(doc),
             Cmd::Blame => {
                 self.config.settings.blame = !self.config.settings.blame;
-                self.config.save();
+                self.save_config();
             }
             Cmd::CiteComments => self.toggle_cite_comments(),
             Cmd::UndoRefactoring => self.undo_plan(),
@@ -281,20 +522,59 @@ impl Gui {
             Cmd::Palette => {
                 let entries = COMMANDS
                     .iter()
-                    .filter(|s| s.cmd != Cmd::Palette && (s.feature.is_empty() || self.can(doc, s.feature)))
-                    .map(|s| Entry { label: s.label.to_string(), detail: s.keys(), icon: icons::CHEVRON_RIGHT, run: Run::Command(s.cmd) })
+                    .filter(|s| {
+                        s.cmd != Cmd::Palette && (s.feature.is_empty() || self.can(doc, s.feature))
+                    })
+                    .map(|s| Entry {
+                        label: s.label.to_string(),
+                        detail: s.keys(),
+                        icon: icons::CHEVRON_RIGHT,
+                        run: Run::Command(s.cmd),
+                    })
                     .collect();
-                self.lsp.picker = Some(Picker { title: PALETTE, query: String::new(), selected: 0, entries, live: false, asked: String::new(), waiting: false });
+                self.lsp.picker = Some(Picker {
+                    title: PALETTE,
+                    query: String::new(),
+                    selected: 0,
+                    entries,
+                    live: false,
+                    asked: String::new(),
+                    waiting: false,
+                });
             }
         }
     }
 
     fn start_rename(&mut self, doc: &Doc, at: usize) {
-        let prepares = self.client_for(doc, "rename").and_then(|k| self.lsp.clients.get(&k)).is_some_and(|c| c.caps["renameProvider"]["prepareProvider"].as_bool() == Some(true));
+        let prepares = self
+            .client_for(doc, "rename")
+            .and_then(|k| self.lsp.clients.get(&k))
+            .is_some_and(|c| c.caps["renameProvider"]["prepareProvider"].as_bool() == Some(true));
         if prepares {
-            self.ask_at(doc, at, "rename", "textDocument/prepareRename", Value::Null, |_| Ask::PrepareRename { doc: doc.clone(), idx: at, again: true });
-        } else if let Some((start, _, name)) = self.tab(doc).and_then(|t| crate::codekeys::word_at(&t.text, at)) {
-            self.lsp.rename = Some(super::Rename { doc: doc.clone(), start, old: name.clone(), name, focus: true, places: None });
+            self.ask_at(
+                doc,
+                at,
+                "rename",
+                "textDocument/prepareRename",
+                Value::Null,
+                |_| Ask::PrepareRename {
+                    doc: doc.clone(),
+                    idx: at,
+                    again: true,
+                },
+            );
+        } else if let Some((start, _, name)) = self
+            .tab(doc)
+            .and_then(|t| crate::codekeys::word_at(&t.text, at))
+        {
+            self.lsp.rename = Some(super::Rename {
+                doc: doc.clone(),
+                start,
+                old: name.clone(),
+                name,
+                focus: true,
+                places: None,
+            });
         }
     }
 
@@ -304,54 +584,126 @@ impl Gui {
             return;
         }
         if let Some(places) = r.places {
-            let edits: Vec<text::Edit> = places.iter().map(|(s, e)| text::Edit { start: *s, end: *e, text: r.name.clone() }).collect();
+            let edits: Vec<text::Edit> = places
+                .iter()
+                .map(|(s, e)| text::Edit {
+                    start: *s,
+                    end: *e,
+                    text: r.name.clone(),
+                })
+                .collect();
             self.status = format!("Changed {} places", edits.len());
             self.edit_doc(&r.doc, &edits);
             return;
         }
         let name = r.name.clone();
-        self.ask_at(&r.doc, r.start, "rename", "textDocument/rename", json!({"newName": r.name}), |_| Ask::Rename { name });
+        self.ask_at(
+            &r.doc,
+            r.start,
+            "rename",
+            "textDocument/rename",
+            json!({"newName": r.name}),
+            |_| Ask::Rename { name },
+        );
     }
 
     fn format(&mut self, doc: &Doc, sel: Option<super::Span>) {
-        let (feature, method) = if sel.is_some() { ("documentRangeFormatting", "textDocument/rangeFormatting") } else { ("documentFormatting", "textDocument/formatting") };
-        let Some(text) = self.tab(doc).map(|t| t.text.clone()) else { return };
+        let (feature, method) = if sel.is_some() {
+            ("documentRangeFormatting", "textDocument/rangeFormatting")
+        } else {
+            ("documentFormatting", "textDocument/formatting")
+        };
+        let Some(text) = self.tab(doc).map(|t| t.text.clone()) else {
+            return;
+        };
         let (width, spaces) = text::indentation(&text);
         let mut extra = json!({"options": {"tabSize": width, "insertSpaces": spaces, "trimTrailingWhitespace": true, "insertFinalNewline": true}});
         if let Some((a, b)) = sel {
             extra["range"] = json!({"start": text::pos(&text, a), "end": text::pos(&text, b)});
         }
-        let ask = Ask::Format { doc: doc.clone(), text };
+        let ask = Ask::Format {
+            doc: doc.clone(),
+            text,
+        };
         self.ask_at(doc, 0, feature, method, extra, |_| ask);
     }
 
     /// Asks every server of the file: linters and type checkers offer different fixes.
     fn ask_actions(&mut self, doc: &Doc, (a, b): (usize, usize), only: Option<&str>) {
-        let keys: Vec<Key> = self.keys(doc).into_iter().map(|(k, _)| k).filter(|k| self.lsp.clients.get(k).is_some_and(|c| c.ready && super::offers(&c.caps, "codeAction"))).collect();
+        let keys: Vec<Key> = self
+            .keys(doc)
+            .into_iter()
+            .map(|(k, _)| k)
+            .filter(|k| {
+                self.lsp
+                    .clients
+                    .get(k)
+                    .is_some_and(|c| c.ready && super::offers(&c.caps, "codeAction"))
+            })
+            .collect();
         self.lsp_sync(true);
-        let (Some(path), Some(text)) = (self.doc_file(doc), self.tab(doc).map(|t| t.text.clone())) else { return };
+        let (Some(path), Some(text)) = (self.doc_file(doc), self.tab(doc).map(|t| t.text.clone()))
+        else {
+            return;
+        };
         let range = json!({"start": text::pos(&text, a), "end": text::pos(&text, b)});
         let (from, to) = (text::to_lsp(&text, a), text::to_lsp(&text, b));
-        self.lsp.picker = Some(Picker { title: ACTIONS, query: String::new(), selected: 0, entries: vec![], live: false, asked: String::new(), waiting: true });
+        self.lsp.picker = Some(Picker {
+            title: ACTIONS,
+            query: String::new(),
+            selected: 0,
+            entries: vec![],
+            live: false,
+            asked: String::new(),
+            waiting: true,
+        });
         for key in keys {
-            let here: Vec<Value> = self.lsp.diags.get(&path).and_then(|d| d.get(key.0)).into_iter().flat_map(|d| d.iter()).filter(|d| d.start <= to && from <= d.end).map(|d| d.raw.clone()).collect();
+            let here: Vec<Value> = self
+                .lsp
+                .diags
+                .get(&path)
+                .and_then(|d| d.get(key.0))
+                .into_iter()
+                .flat_map(|d| d.iter())
+                .filter(|d| d.start <= to && from <= d.end)
+                .map(|d| d.raw.clone())
+                .collect();
             let mut context = json!({"diagnostics": here, "triggerKind": 1});
             if let Some(o) = only {
                 context["only"] = json!([o]);
             }
             let params = json!({"textDocument": {"uri": text::uri(&path)}, "range": range, "context": context});
             if let Some(c) = self.lsp.clients.get_mut(&key) {
-                c.request("textDocument/codeAction", params, Ask::Actions { key: key.clone() });
+                c.request(
+                    "textDocument/codeAction",
+                    params,
+                    Ask::Actions { key: key.clone() },
+                );
             }
         }
     }
 
     fn step_problem(&mut self, doc: &Doc, at: usize, next: bool) {
-        let (Some(path), Some(tab)) = (self.doc_file(doc), self.tab(doc)) else { return };
+        let (Some(path), Some(tab)) = (self.doc_file(doc), self.tab(doc)) else {
+            return;
+        };
         let here = text::to_lsp(&tab.text, at);
-        let mut all: Vec<(super::Span, String)> = self.lsp.diags.get(&path).into_iter().flat_map(|m| m.values()).flat_map(|d| d.iter()).filter(|d| d.severity <= 3).map(|d| (d.start, d.message.clone())).collect();
+        let mut all: Vec<(super::Span, String)> = self
+            .lsp
+            .diags
+            .get(&path)
+            .into_iter()
+            .flat_map(|m| m.values())
+            .flat_map(|d| d.iter())
+            .filter(|d| d.severity <= 3)
+            .map(|d| (d.start, d.message.clone()))
+            .collect();
         all.sort_by_key(|d| d.0);
-        let found = if next { all.iter().find(|d| d.0 > here).or(all.first()) } else { all.iter().rev().find(|d| d.0 < here).or(all.last()) };
+        let found = if next {
+            all.iter().find(|d| d.0 > here).or(all.first())
+        } else {
+            all.iter().rev().find(|d| d.0 < here).or(all.last())
+        };
         match found.cloned() {
             Some((s, message)) => {
                 self.lsp.jump = Some((doc.clone(), s, s));
@@ -377,9 +729,18 @@ mod tests {
         }
         let mut i = egui::InputState::default();
         let modifiers = Modifiers::SHIFT;
-        i.events.push(egui::Event::Key { key: K::F12, physical_key: None, pressed: true, repeat: false, modifiers });
+        i.events.push(egui::Event::Key {
+            key: K::F12,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers,
+        });
         assert!(!take(&mut i, NONE, K::F12));
         assert!(take(&mut i, SHIFT, K::F12));
-        assert_eq!(find(Cmd::FindReferences).map(Spec::keys).as_deref(), Some("Shift+Alt+F12"));
+        assert_eq!(
+            find(Cmd::FindReferences).map(Spec::keys).as_deref(),
+            Some("Shift+Alt+F12")
+        );
     }
 }

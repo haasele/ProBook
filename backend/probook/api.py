@@ -11,7 +11,7 @@ import urllib.request
 from pathlib import Path, PurePosixPath
 from urllib.parse import quote, urlparse
 
-from . import bundle, comments, doc
+from . import bundle, comments, database, doc
 from .cite import Cite, check_path
 from .git import Git
 from .run import RUNNABLE, Place, Runner
@@ -91,9 +91,35 @@ def note_read(app, name):
     return {"name": name, "text": app.vault.read_note(name)}
 
 
+def cites_on_disk(app, name) -> set[str] | None:
+    """None if there is no such note."""
+    try:
+        return {str(c) for _, c in doc.cite_lines(app.vault.read_note(name))}
+    except FileNotFoundError:
+        return None
+
+
+def remember(app, name, text):
+    """Whoever adds a citation here sees its code: that version counts as reviewed.
+    Citations that are already on disk without a reviewed version were written elsewhere and stay open."""
+    known = cites_on_disk(app, name)
+    old = app.vault.reviewed()
+    new = dict(old)
+    for _, cite in doc.cite_lines(text):
+        key = f"{name}|{cite}"
+        if known is None or (str(cite) not in known and key not in old):
+            try:
+                new[key] = cite.resolve(app.vault)["hash"]
+            except Exception:
+                new.pop(key, None)  # broken: nothing to review yet
+    if new != old:
+        app.vault.save_reviewed(new)
+
+
 @command("note.write")
 def note_write(app, name, text, base=None):
     """`base`: the version the text started from (see Vault.save_note)."""
+    remember(app, name, text)
     return {"name": name, **app.vault.save_note(name, text, base)}
 
 
@@ -143,9 +169,14 @@ def folder_delete(app, name):
 @command("file.read", locked=False)
 def file_read(app, repo, path):
     if app.vault.is_binary(repo, path):
-        return {"binary": True, "text": "", "symbols": []}
+        return {"binary": True, "database": database.is_database(app.vault._file(repo, path)), "text": "", "symbols": []}
     text = app.vault.read_file(repo, path)
     return {"text": text, "symbols": symbols(path, text)}
+
+
+@command("database.read", locked=False)
+def database_read(app, repo, path, table=None, offset=0):
+    return database.read(app.vault._file(repo, path), table, offset)
 
 
 @command("file.write")
@@ -155,9 +186,14 @@ def file_write(app, repo, path, text, base=None):
 
 @command("render", locked=False)
 def render(app, note, text, track=True):
-    """Preview: resolves citations and marks changed ones. track=False for Markdown files in the code."""
+    """Preview: resolves citations and marks changed ones. track=False for Markdown files in the code.
+
+    stale: the code differs from the reviewed version. unreviewed: there is no reviewed version, the
+    note was written outside of ProBook. Showing a citation never counts as a review.
+    """
+    # In this order: note.write stores the hashes before the note.
+    known = cites_on_disk(app, note) if track else None
     reviewed = app.vault.reviewed() if track else {}
-    changed = False
     out = []
     for seg in doc.parse(text):
         if seg["type"] == "text":
@@ -172,16 +208,12 @@ def render(app, note, text, track=True):
                 seg.update(cite.resolve(app.vault))
                 seg["runnable"] = seg["lang"] in RUNNABLE
                 key = f"{note}|{cite}"
-                if track and key not in reviewed:
-                    reviewed[key], changed = seg["hash"], True
-                seg["stale"] = track and reviewed[key] != seg["hash"]
+                seg["stale"] = reviewed.get(key, seg["hash"]) != seg["hash"]
+                seg["unreviewed"] = key not in reviewed and str(cite) in (known or ())
                 seg["pinned"] = cite.rev
             except Exception as e:
                 seg["error"] = str(e)
         out.append(seg)
-    if changed:
-        with app.write_lock:
-            app.vault.save_reviewed({**reviewed, **app.vault.reviewed()})
     return {"note": note, "segments": out}
 
 

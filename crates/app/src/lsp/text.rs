@@ -42,7 +42,10 @@ pub fn from_lsp(text: &str, line: usize, col: usize) -> usize {
 }
 
 pub fn point(v: &Value) -> (usize, usize) {
-    (v["line"].as_u64().unwrap_or(0) as usize, v["character"].as_u64().unwrap_or(0) as usize)
+    (
+        v["line"].as_u64().unwrap_or(0) as usize,
+        v["character"].as_u64().unwrap_or(0) as usize,
+    )
 }
 
 /// Start and end char index of a protocol range.
@@ -65,9 +68,20 @@ pub fn edits(text: &str, list: &Value) -> Vec<Edit> {
         .into_iter()
         .flatten()
         .map(|e| {
-            let r = if e["range"].is_object() { &e["range"] } else { &e["replace"] };
+            let r = if e["range"].is_object() {
+                &e["range"]
+            } else {
+                &e["replace"]
+            };
             let (start, end) = range(text, r);
-            Edit { start, end, text: e["newText"].as_str().unwrap_or_default().replace("\r\n", "\n") }
+            Edit {
+                start,
+                end,
+                text: e["newText"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .replace("\r\n", "\n"),
+            }
         })
         .collect()
 }
@@ -107,7 +121,12 @@ pub fn apply(text: &str, edits: &[Edit], caret: usize) -> Option<(String, usize)
 /// Expands snippet syntax (`$1`, `${1:name}`, `${1|a,b|}`, `$0`). Returns the text and the first
 /// stop as a char range, where the caret goes.
 pub fn snippet(src: &str) -> (String, Option<(usize, usize)>) {
-    fn walk(it: &mut std::iter::Peekable<std::str::Chars>, out: &mut Vec<char>, stops: &mut Vec<(u32, usize, usize)>, nested: bool) {
+    fn walk(
+        it: &mut std::iter::Peekable<std::str::Chars>,
+        out: &mut Vec<char>,
+        stops: &mut Vec<(u32, usize, usize)>,
+        nested: bool,
+    ) {
         while let Some(ch) = it.next() {
             match ch {
                 '\\' => {
@@ -123,7 +142,8 @@ pub fn snippet(src: &str) -> (String, Option<(usize, usize)>) {
                     let mut num = String::new();
                     if it.peek() == Some(&'{') {
                         it.next();
-                        while let Some(d) = it.peek().filter(|c| c.is_alphanumeric() || **c == '_') {
+                        while let Some(d) = it.peek().filter(|c| c.is_alphanumeric() || **c == '_')
+                        {
                             num.push(*d);
                             it.next();
                         }
@@ -180,7 +200,10 @@ pub fn snippet(src: &str) -> (String, Option<(usize, usize)>) {
     let (mut out, mut stops) = (Vec::new(), Vec::new());
     walk(&mut src.chars().peekable(), &mut out, &mut stops, false);
     // `$0` is the last stop, not the first.
-    let first = stops.iter().min_by_key(|(n, s, _)| (if *n == 0 { u32::MAX } else { *n }, *s)).map(|(_, a, b)| (*a, *b));
+    let first = stops
+        .iter()
+        .min_by_key(|(n, s, _)| (if *n == 0 { u32::MAX } else { *n }, *s))
+        .map(|(_, a, b)| (*a, *b));
     (out.into_iter().collect(), first)
 }
 
@@ -188,7 +211,9 @@ pub fn uri(path: &Path) -> String {
     let mut s = String::from("file://");
     for b in path.to_string_lossy().bytes() {
         match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'/' | b'-' | b'_' | b'.' | b'~' => s.push(b as char),
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'/' | b'-' | b'_' | b'.' | b'~' => {
+                s.push(b as char)
+            }
             _ => s.push_str(&format!("%{b:02X}")),
         }
     }
@@ -203,7 +228,10 @@ pub fn path(uri: &str) -> Option<PathBuf> {
     let mut i = 0;
     while i < rest.len() {
         if rest[i] == b'%'
-            && let (Some(a), Some(b)) = (rest.get(i + 1).copied().and_then(hex), rest.get(i + 2).copied().and_then(hex))
+            && let (Some(a), Some(b)) = (
+                rest.get(i + 1).copied().and_then(hex),
+                rest.get(i + 2).copied().and_then(hex),
+            )
         {
             out.push(a * 16 + b);
             i += 3;
@@ -231,8 +259,17 @@ pub fn indentation(text: &str) -> (usize, bool) {
         }
         last = n;
     }
-    let (best, count) = (2..=8).map(|w| (w, widths[w])).max_by_key(|(w, c)| (*c, usize::MAX - w)).unwrap_or((4, 0));
-    if tabs > count { (4, false) } else if count == 0 { (4, true) } else { (best, true) }
+    let (best, count) = (2..=8)
+        .map(|w| (w, widths[w]))
+        .max_by_key(|(w, c)| (*c, usize::MAX - w))
+        .unwrap_or((4, 0));
+    if tabs > count {
+        (4, false)
+    } else if count == 0 {
+        (4, true)
+    } else {
+        (best, true)
+    }
 }
 
 #[cfg(test)]
@@ -252,21 +289,43 @@ mod tests {
 
     #[test]
     fn edits_apply_together_and_move_the_caret() {
-        let e = |start, end, text: &str| Edit { start, end, text: text.into() };
+        let e = |start, end, text: &str| Edit {
+            start,
+            end,
+            text: text.into(),
+        };
         // Two edits relative to the same original text, given in any order.
-        assert_eq!(apply("foo(foo)", &[e(4, 7, "x"), e(0, 3, "langer")], 8), Some(("langer(x)".into(), 9)));
-        assert_eq!(apply("abc", &[e(0, 0, "import x\n")], 1), Some(("import x\nabc".into(), 10)));
+        assert_eq!(
+            apply("foo(foo)", &[e(4, 7, "x"), e(0, 3, "langer")], 8),
+            Some(("langer(x)".into(), 9))
+        );
+        assert_eq!(
+            apply("abc", &[e(0, 0, "import x\n")], 1),
+            Some(("import x\nabc".into(), 10))
+        );
         assert_eq!(apply("abc", &[e(3, 3, "!")], 1), Some(("abc!".into(), 1)));
         assert_eq!(apply("abcdef", &[e(3, 6, "")], 1), Some(("abc".into(), 1)));
         assert_eq!(apply("abcdef", &[e(0, 3, ""), e(2, 4, "")], 0), None);
-        assert_eq!(apply("ab", &[e(1, 1, "1"), e(1, 1, "2")], 0), Some(("a12b".into(), 0)));
+        assert_eq!(
+            apply("ab", &[e(1, 1, "1"), e(1, 1, "2")], 0),
+            Some(("a12b".into(), 0))
+        );
     }
 
     #[test]
     fn snippets_expand() {
-        assert_eq!(snippet("add(${1:a}, ${2:b})$0"), ("add(a, b)".into(), Some((4, 5))));
-        assert_eq!(snippet("for ${1:x in ${2:y}} {\n\t$0\n}"), ("for x in y {\n\t\n}".into(), Some((4, 10))));
-        assert_eq!(snippet("a\\$b ${1|eins,zwei|}"), ("a$b eins".into(), Some((4, 8))));
+        assert_eq!(
+            snippet("add(${1:a}, ${2:b})$0"),
+            ("add(a, b)".into(), Some((4, 5)))
+        );
+        assert_eq!(
+            snippet("for ${1:x in ${2:y}} {\n\t$0\n}"),
+            ("for x in y {\n\t\n}".into(), Some((4, 10)))
+        );
+        assert_eq!(
+            snippet("a\\$b ${1|eins,zwei|}"),
+            ("a$b eins".into(), Some((4, 8)))
+        );
         assert_eq!(snippet("plain"), ("plain".into(), None));
         assert_eq!(snippet("f($0)"), ("f()".into(), Some((2, 2))));
     }

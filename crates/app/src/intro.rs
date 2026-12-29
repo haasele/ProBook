@@ -22,7 +22,12 @@ pub enum Outcome {
 
 impl Onboarding {
     pub fn new(vault: String) -> Self {
-        Onboarding { page: 0, prev: 0, started: -10.0, vault }
+        Onboarding {
+            page: 0,
+            prev: 0,
+            started: -10.0,
+            vault,
+        }
     }
 
     fn go(&mut self, to: usize, now: f64) {
@@ -48,11 +53,23 @@ pub fn splash(ui: &mut Ui, t: f64) -> bool {
     let exit = ease_in_out(((t - 1.85) / 0.45).clamp(0.0, 1.0));
     let size = 78.0 * grow * (1.0 + 0.25 * exit);
     let fade = 1.0 - exit;
-    widgets::blob(p, center, size, 8.0, amp, rot, c::primary_container().gamma_multiply(fade));
+    widgets::blob(
+        p,
+        center,
+        size,
+        8.0,
+        amp,
+        rot,
+        c::primary_container().gamma_multiply(fade),
+    );
     // Inner glow ring that pulses once.
     let pulse = ((t - 0.7) / 0.9).clamp(0.0, 1.0);
     if pulse > 0.0 && pulse < 1.0 {
-        p.circle_stroke(center, size * (0.9 + 0.7 * pulse), egui::Stroke::new(2.0, c::primary().gamma_multiply((1.0 - pulse) * 0.5)));
+        p.circle_stroke(
+            center,
+            size * (0.9 + 0.7 * pulse),
+            egui::Stroke::new(2.0, c::primary().gamma_multiply((1.0 - pulse) * 0.5)),
+        );
     }
     let icon_in = ease_spring(((t - 0.35) / 0.7).clamp(0.0, 1.0));
     p.text(
@@ -66,13 +83,28 @@ pub fn splash(ui: &mut Ui, t: f64) -> bool {
     // Wordmark rises in letter by letter.
     let word = "ProBook";
     let font = FontId::new(36.0, semibold());
-    let total: f32 = word.chars().map(|ch| p.layout_no_wrap(ch.to_string(), font.clone(), c::on_surface()).size().x).sum();
+    let total: f32 = word
+        .chars()
+        .map(|ch| {
+            p.layout_no_wrap(ch.to_string(), font.clone(), c::on_surface())
+                .size()
+                .x
+        })
+        .sum();
     let mut x = center.x - total / 2.0;
     for (i, ch) in word.chars().enumerate() {
         let a = ease_out(((t - 0.8 - i as f32 * 0.05) / 0.45).clamp(0.0, 1.0));
-        let g = p.layout_no_wrap(ch.to_string(), font.clone(), c::on_surface().gamma_multiply(a * fade));
+        let g = p.layout_no_wrap(
+            ch.to_string(),
+            font.clone(),
+            c::on_surface().gamma_multiply(a * fade),
+        );
         let w = g.size().x;
-        p.galley(pos2(x, center.y + 110.0 + (1.0 - a) * 18.0 - g.size().y / 2.0), g, Color32::WHITE);
+        p.galley(
+            pos2(x, center.y + 110.0 + (1.0 - a) * 18.0 - g.size().y / 2.0),
+            g,
+            Color32::WHITE,
+        );
         x += w;
     }
     let tag = ease_out(((t - 1.3) / 0.5).clamp(0.0, 1.0));
@@ -84,7 +116,9 @@ pub fn splash(ui: &mut Ui, t: f64) -> bool {
         c::on_surface_variant().gamma_multiply(tag * fade),
     );
     ui.ctx().request_repaint();
-    let skip = ui.input(|i| i.pointer.any_click() || i.key_pressed(egui::Key::Space) || i.key_pressed(egui::Key::Enter));
+    let skip = ui.input(|i| {
+        i.pointer.any_click() || i.key_pressed(egui::Key::Space) || i.key_pressed(egui::Key::Enter)
+    });
     t as f64 >= SPLASH_SECS || (skip && t > 0.4)
 }
 
@@ -124,7 +158,10 @@ pub fn onboarding(ui: &mut Ui, s: &mut Onboarding, now: f64, picking: bool) -> O
     if p < 1.0 {
         ui.ctx().request_repaint();
     }
-    let stage = Rect::from_min_max(rect.min + vec2(0.0, 24.0), pos2(rect.max.x, rect.max.y - 120.0));
+    let stage = Rect::from_min_max(
+        rect.min + vec2(0.0, 24.0),
+        pos2(rect.max.x, rect.max.y - 120.0),
+    );
     let col_w = 560.0_f32.min(rect.width() - 48.0);
     for i in 0..PAGES {
         let d = i as f32 - pos;
@@ -133,8 +170,15 @@ pub fn onboarding(ui: &mut Ui, s: &mut Onboarding, now: f64, picking: bool) -> O
         }
         let alpha = 1.0 - d.abs();
         let top = stage.min.y + (stage.height() - 500.0).max(0.0) * 0.4;
-        let col = Rect::from_min_size(pos2(stage.center().x - col_w / 2.0 + d * 140.0, top), vec2(col_w, 500.0_f32.min(stage.height())));
-        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(col).layout(egui::Layout::top_down(egui::Align::Center)));
+        let col = Rect::from_min_size(
+            pos2(stage.center().x - col_w / 2.0 + d * 140.0, top),
+            vec2(col_w, 500.0_f32.min(stage.height())),
+        );
+        let mut child = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(col)
+                .layout(egui::Layout::top_down(egui::Align::Center)),
+        );
         child.set_opacity(alpha * alpha);
         if page(&mut child, i, s, now, picking) {
             outcome = Outcome::PickFolder;
@@ -142,14 +186,24 @@ pub fn onboarding(ui: &mut Ui, s: &mut Onboarding, now: f64, picking: bool) -> O
     }
 
     // Bottom bar: skip, page dots, next.
-    let bar = Rect::from_min_max(pos2(rect.min.x + 32.0, rect.max.y - 96.0), pos2(rect.max.x - 32.0, rect.max.y - 32.0));
-    let mut bar_ui = ui.new_child(egui::UiBuilder::new().max_rect(bar).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    let bar = Rect::from_min_max(
+        pos2(rect.min.x + 32.0, rect.max.y - 96.0),
+        pos2(rect.max.x - 32.0, rect.max.y - 32.0),
+    );
+    let mut bar_ui = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(bar)
+            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+    );
     let last = s.page == PAGES - 1;
     bar_ui.allocate_ui(vec2(160.0, 48.0), |ui| {
         if !last && widgets::button(ui, "Skip", None, Kind::Text).clicked() {
             s.go(PAGES - 1, now);
         }
-        if s.page > 0 && last && widgets::button(ui, "Back", Some(icons::ARROW_BACK), Kind::Text).clicked() {
+        if s.page > 0
+            && last
+            && widgets::button(ui, "Back", Some(icons::ARROW_BACK), Kind::Text).clicked()
+        {
             s.go(s.page - 1, now);
         }
     });
@@ -161,12 +215,21 @@ pub fn onboarding(ui: &mut Ui, s: &mut Onboarding, now: f64, picking: bool) -> O
         let on = (1.0 - (i as f32 - pos).abs()).clamp(0.0, 1.0);
         let w = lerp(8.0, 28.0, on);
         let r = Rect::from_min_size(pos2(x, dots.center().y - 4.0), vec2(w, 8.0));
-        ui.painter().rect_filled(r, radius(4.0), mix(c::outline_variant(), c::primary(), on));
+        ui.painter()
+            .rect_filled(r, radius(4.0), mix(c::outline_variant(), c::primary(), on));
         x += w + 8.0;
     }
     let next_rect = Rect::from_min_max(pos2(bar.max.x - 220.0, bar.min.y), bar.max);
-    let mut next_ui = ui.new_child(egui::UiBuilder::new().max_rect(next_rect).layout(egui::Layout::right_to_left(egui::Align::Center)));
-    let (label, icon) = if last { ("Open notebook", icons::CHECK) } else { ("Next", icons::ARROW_FORWARD) };
+    let mut next_ui = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(next_rect)
+            .layout(egui::Layout::right_to_left(egui::Align::Center)),
+    );
+    let (label, icon) = if last {
+        ("Open notebook", icons::CHECK)
+    } else {
+        ("Next", icons::ARROW_FORWARD)
+    };
     if widgets::button(&mut next_ui, label, Some(icon), Kind::Filled).clicked() {
         if last {
             outcome = Outcome::Finish;
@@ -174,7 +237,12 @@ pub fn onboarding(ui: &mut Ui, s: &mut Onboarding, now: f64, picking: bool) -> O
             s.go(s.page + 1, now);
         }
     }
-    let keys = ui.input(|i| (i.key_pressed(egui::Key::ArrowRight), i.key_pressed(egui::Key::ArrowLeft)));
+    let keys = ui.input(|i| {
+        (
+            i.key_pressed(egui::Key::ArrowRight),
+            i.key_pressed(egui::Key::ArrowLeft),
+        )
+    });
     if keys.0 && !last {
         s.go(s.page + 1, now);
     }
@@ -196,7 +264,11 @@ fn page(ui: &mut Ui, i: usize, s: &mut Onboarding, now: f64, picking: bool) -> b
     ui.add_space(10.0);
     ui.scope(|ui| {
         ui.set_max_width(480.0);
-        ui.label(RichText::new(copy.body).size(16.0).color(c::on_surface_variant()));
+        ui.label(
+            RichText::new(copy.body)
+                .size(16.0)
+                .color(c::on_surface_variant()),
+        );
     });
     if i == PAGES - 1 {
         ui.add_space(22.0);
@@ -204,15 +276,33 @@ fn page(ui: &mut Ui, i: usize, s: &mut Onboarding, now: f64, picking: bool) -> b
             ui.set_width(440.0);
             ui.horizontal(|ui| {
                 let (r, _) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::hover());
-                ui.painter().circle_filled(r.center(), 20.0, c::secondary_container());
-                ui.painter().text(r.center(), Align2::CENTER_CENTER, icons::FOLDER, icon_font(true, 22.0), c::on_secondary_container());
+                ui.painter()
+                    .circle_filled(r.center(), 20.0, c::secondary_container());
+                ui.painter().text(
+                    r.center(),
+                    Align2::CENTER_CENTER,
+                    icons::FOLDER,
+                    icon_font(true, 22.0),
+                    c::on_secondary_container(),
+                );
                 ui.vertical(|ui| {
-                    ui.label(RichText::new("Notebook folder").size(12.5).color(c::on_surface_variant()));
-                    ui.add(egui::Label::new(RichText::new(&s.vault).font(FontId::new(14.0, semibold()))).truncate());
+                    ui.label(
+                        RichText::new("Notebook folder")
+                            .size(12.5)
+                            .color(c::on_surface_variant()),
+                    );
+                    ui.add(
+                        egui::Label::new(
+                            RichText::new(&s.vault).font(FontId::new(14.0, semibold())),
+                        )
+                        .truncate(),
+                    );
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.add_enabled_ui(!picking, |ui| {
-                        if widgets::button(ui, "Choose…", Some(icons::FOLDER_OPEN), Kind::Tonal).clicked() {
+                        if widgets::button(ui, "Choose…", Some(icons::FOLDER_OPEN), Kind::Tonal)
+                            .clicked()
+                        {
                             pick = true;
                         }
                     });
@@ -231,16 +321,60 @@ fn illustration(ui: &Ui, i: usize, rect: Rect, now: f64, active: bool) {
     let breathe = if active { (t * 0.9).sin() * 0.012 } else { 0.0 };
     match i {
         0 => {
-            widgets::blob(p, c0, 92.0, 8.0, 0.075 + breathe, t * 0.12, c::primary_container());
-            widgets::blob(p, c0 + vec2(-118.0, 52.0), 26.0, 6.0, 0.1, -t * 0.2, c::tertiary_container());
-            widgets::blob(p, c0 + vec2(124.0, -58.0), 18.0, 5.0, 0.12, t * 0.25, c::secondary_container());
-            p.text(c0, Align2::CENTER_CENTER, icons::AUTO_STORIES, icon_font(true, 78.0), c::on_primary_container());
+            widgets::blob(
+                p,
+                c0,
+                92.0,
+                8.0,
+                0.075 + breathe,
+                t * 0.12,
+                c::primary_container(),
+            );
+            widgets::blob(
+                p,
+                c0 + vec2(-118.0, 52.0),
+                26.0,
+                6.0,
+                0.1,
+                -t * 0.2,
+                c::tertiary_container(),
+            );
+            widgets::blob(
+                p,
+                c0 + vec2(124.0, -58.0),
+                18.0,
+                5.0,
+                0.12,
+                t * 0.25,
+                c::secondary_container(),
+            );
+            p.text(
+                c0,
+                Align2::CENTER_CENTER,
+                icons::AUTO_STORIES,
+                icon_font(true, 78.0),
+                c::on_primary_container(),
+            );
         }
         1 => mock_note(p, rect, now, true),
         2 => mock_note(p, rect, now, false),
         _ => {
-            widgets::blob(p, c0, 84.0, 10.0, 0.05 + breathe, -t * 0.1, c::secondary_container());
-            p.text(c0, Align2::CENTER_CENTER, icons::FOLDER_OPEN, icon_font(true, 72.0), c::on_secondary_container());
+            widgets::blob(
+                p,
+                c0,
+                84.0,
+                10.0,
+                0.05 + breathe,
+                -t * 0.1,
+                c::secondary_container(),
+            );
+            p.text(
+                c0,
+                Align2::CENTER_CENTER,
+                icons::FOLDER_OPEN,
+                icon_font(true, 72.0),
+                c::on_secondary_container(),
+            );
         }
     }
 }
@@ -250,22 +384,47 @@ fn mock_note(p: &egui::Painter, rect: Rect, now: f64, plain: bool) {
     let card = Rect::from_center_size(rect.center(), vec2(360.0, 190.0));
     p.rect_filled(card, radius(24.0), c::container_low());
     let line = |y: f32, w: f32, col: Color32| {
-        p.rect_filled(Rect::from_min_size(card.min + vec2(24.0, y), vec2(w, 8.0)), radius(4.0), col);
+        p.rect_filled(
+            Rect::from_min_size(card.min + vec2(24.0, y), vec2(w, 8.0)),
+            radius(4.0),
+            col,
+        );
     };
     line(24.0, 150.0, c::on_surface().gamma_multiply(0.75));
     line(42.0, 250.0, c::outline_variant());
     let code = Rect::from_min_size(card.min + vec2(16.0, 66.0), vec2(328.0, 108.0));
     p.rect_filled(code, radius(16.0), c::container_highest());
-    let head = if plain { "prices.py · discount" } else { "prices.py · discount  (changed)" };
-    p.text(code.min + vec2(14.0, 16.0), Align2::LEFT_CENTER, head, FontId::new(12.5, semibold()), if plain { c::primary() } else { c::warn() });
+    let head = if plain {
+        "prices.py · discount"
+    } else {
+        "prices.py · discount  (changed)"
+    };
+    p.text(
+        code.min + vec2(14.0, 16.0),
+        Align2::LEFT_CENTER,
+        head,
+        FontId::new(12.5, semibold()),
+        if plain { c::primary() } else { c::warn() },
+    );
     let n = ((now as f32 * 2.4) as usize % 40).min(8);
-    let rows: [(f32, f32, Color32); 4] =
-        [(120.0, 0.0, c::tertiary()), (210.0, 16.0, c::on_surface_variant()), (170.0, 16.0, c::primary()), (90.0, 0.0, c::tertiary())];
+    let rows: [(f32, f32, Color32); 4] = [
+        (120.0, 0.0, c::tertiary()),
+        (210.0, 16.0, c::on_surface_variant()),
+        (170.0, 16.0, c::primary()),
+        (90.0, 0.0, c::tertiary()),
+    ];
     for (k, (w, ind, col)) in rows.iter().enumerate() {
-        let shown = if plain { ((n as f32 * 0.7 + 3.0) as usize).min(8) >= k + 2 || n >= 8 } else { true };
+        let shown = if plain {
+            ((n as f32 * 0.7 + 3.0) as usize).min(8) >= k + 2 || n >= 8
+        } else {
+            true
+        };
         let a = if shown { 1.0 } else { 0.0 };
         p.rect_filled(
-            Rect::from_min_size(code.min + vec2(14.0 + ind, 34.0 + k as f32 * 15.0), vec2(*w, 7.0)),
+            Rect::from_min_size(
+                code.min + vec2(14.0 + ind, 34.0 + k as f32 * 15.0),
+                vec2(*w, 7.0),
+            ),
             radius(3.5),
             col.gamma_multiply(0.85 * a),
         );
@@ -274,7 +433,19 @@ fn mock_note(p: &egui::Painter, rect: Rect, now: f64, plain: bool) {
         let tag = Rect::from_min_size(card.right_top() + vec2(-120.0, -14.0), vec2(104.0, 30.0));
         let pulse = 0.85 + 0.15 * (now as f32 * 3.0).sin();
         p.rect_filled(tag, radius(15.0), c::warn_container().gamma_multiply(pulse));
-        p.text(tag.center() - vec2(8.0, 0.0), Align2::CENTER_CENTER, "Review", FontId::new(12.5, semibold()), c::warn());
-        p.text(tag.right_center() - vec2(16.0, 0.0), Align2::CENTER_CENTER, icons::WARNING, icon_font(true, 15.0), c::warn());
+        p.text(
+            tag.center() - vec2(8.0, 0.0),
+            Align2::CENTER_CENTER,
+            "Review",
+            FontId::new(12.5, semibold()),
+            c::warn(),
+        );
+        p.text(
+            tag.right_center() - vec2(16.0, 0.0),
+            Align2::CENTER_CENTER,
+            icons::WARNING,
+            icon_font(true, 15.0),
+            c::warn(),
+        );
     }
 }

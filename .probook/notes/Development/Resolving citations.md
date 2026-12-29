@@ -27,11 +27,19 @@ Symbols come from the tree-sitter syntax tree. `DEFINITIONS` names the kinds of 
 
 ![[probook:backend/probook/symbols.py::symbols]]
 
+If a name occurs again, `_distinct` gives it an addition such as `.setter` or `(2)`, so that every symbol can be cited. The first one keeps the plain name, therefore older citations stay valid.
+
 Rust attributes, Python decorators and `export` are part of the citation. For Markdown, TOML, JSON, YAML and CSS, `_fallback` has simple rules without a syntax tree.
 
 ## Changed or not
 
-`reviewed.json` maps every pair of note and citation to the hash that was last reviewed. If today's hash differs, the citation has changed. When a citation is shown for the first time, `render` records the hash itself.
+`reviewed.json` maps every pair of note and citation to the hash that was last reviewed. If today's hash differs, the citation has changed. Without an entry it is unreviewed.
+
+![[probook:backend/probook/api.py::remember]]
+
+`render` never writes. Otherwise opening a note would hide a change that happened before.
+
+The hash covers only the cited lines. Following constants and calls would need a real type analysis for every language and would report many changes that don't matter to the text. So the guide says to cite such places as well.
 
 The history uses the same `extract` for every commit and leaves out identical parts:
 

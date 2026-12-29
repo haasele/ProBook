@@ -65,7 +65,7 @@ def parser() -> argparse.ArgumentParser:
     add("symbols", "List the functions, classes and methods in a file.", arg("target", help=target))
     add("cite", "Print the citation for a piece of code, and the code. Fails if it does not exist.", arg("target", help=target))
     add("refs", "List the notes that cite a file or symbol. Useful before changing it.", arg("target", help=target))
-    add("check", "List citations that are broken or whose code changed since the last review. Exits with 1 if there are any.", arg("note", nargs="?"))
+    add("check", "List citations that are broken, whose code changed since the last review, or that were never reviewed. Only the cited lines count, not what they use. Exits with 1 if there are any.", arg("note", nargs="?"))
     add("review", "Record that a note still matches the code it cites.", note, arg("target", nargs="?", help="only this citation"))
     add("write", "Create a note.", arg("note"), text, arg("--version", dest="seen", metavar="VERSION", help="replace an existing note, if this is still its version"), arg("--force", action="store_true", help="replace an existing note in any case"))
     add("append", "Add text to the end of a note.", note, text)

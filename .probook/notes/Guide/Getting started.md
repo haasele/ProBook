@@ -2,13 +2,33 @@
 
 ## Install
 
-You need Rust, [uv](https://docs.astral.sh/uv/) and Git with `user.name` and `user.email` set. For JavaScript and TypeScript you also need [bun](https://bun.sh).
+You need Git with `user.name` and `user.email` set. For JavaScript and TypeScript you also need [bun](https://bun.sh). Download ProBook from its [releases](https://github.com/haasele/ProBook/releases):
+
+| System | Package |
+|---|---|
+| Windows | `.msi`, or the portable `.zip` |
+| macOS | `.dmg` for Apple silicon and Intel |
+| Debian, Ubuntu | `.deb` |
+| Fedora, openSUSE | `.rpm` |
+| Other Linux systems | `.AppImage` |
+
+On the first start ProBook fetches Python and all packages, so you need to be online once.
+
+> [!info] Your system warns about the first start
+> The packages are not signed by a known developer. On macOS choose **Open Anyway** in *System Settings → Privacy & Security*, on Windows **More info → Run anyway**.
+
+> [!tip] `probook` in the terminal
+> The installer and the Linux packages set it up. On macOS: `sudo ln -s /Applications/ProBook.app/Contents/MacOS/probook /usr/local/bin/probook`
+
+### From the source
+
+You need Rust and [uv](https://docs.astral.sh/uv/):
 
 ```text
 cargo install --path crates/app
 ```
 
-This puts `probook` into `~/.cargo/bin`. uv fetches Python and all packages on the first start, so you need to be online once.
+This puts `probook` into `~/.cargo/bin`.
 
 > [!warning] Keep the source folder
 > The backend runs from the folder you installed from. If you move or delete it, ProBook no longer starts.

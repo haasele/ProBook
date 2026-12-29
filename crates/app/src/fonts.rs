@@ -41,13 +41,22 @@ fn scan() -> Vec<Family> {
     };
     let mut by_name: std::collections::BTreeMap<String, Family> = std::collections::BTreeMap::new();
     for face in db.faces() {
-        let Some(name) = face.families.first().map(|f| f.0.clone()) else { continue };
-        let Some(path) = file(&face.source) else { continue };
+        let Some(name) = face.families.first().map(|f| f.0.clone()) else {
+            continue;
+        };
+        let Some(path) = file(&face.source) else {
+            continue;
+        };
         if face.style != fontdb::Style::Normal || name.starts_with('.') {
             continue;
         }
         let entry = by_name.entry(name.clone()).or_insert_with(|| Family {
-            pick: FontPick { name, path: path.clone(), index: face.index, bold: None },
+            pick: FontPick {
+                name,
+                path: path.clone(),
+                index: face.index,
+                bold: None,
+            },
             mono: face.monospaced,
         });
         // Prefer the regular weight as the base face and a real bold as its bold.

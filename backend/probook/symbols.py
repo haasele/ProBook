@@ -2,6 +2,7 @@
 import importlib
 import re
 from functools import lru_cache
+from itertools import chain, count
 from pathlib import PurePosixPath
 
 from tree_sitter import Language, Parser
@@ -139,12 +140,37 @@ def _fallback(ext: str, source: str) -> list[dict]:
     return _blocks(lines, starts)
 
 
+def _accessor(node) -> str:
+    """"setter", "getter", "deleter" or "": `@total.setter` in Python, `set total(v)` in JavaScript."""
+    if node.type == "method_definition":
+        return next((f"{c.type}ter" for c in node.children if c.type in ("get", "set")), "")
+    if node.parent and node.parent.type == "decorated_definition":
+        for d in node.parent.children:
+            if d.type == "decorator" and (m := re.fullmatch(r"@\w+\.(getter|setter|deleter)", d.text.decode(errors="replace").strip())):
+                return m[1]
+    return ""
+
+
+def _distinct(found: list[dict]) -> list[dict]:
+    """Every name can be cited: the first one keeps it, then `total.setter`, otherwise `total(2)`."""
+    taken = {s["name"] for s in found}
+    seen = set()
+    for s in found:
+        name, role = s["name"], s.pop("role", "")
+        if name in seen:
+            options = [f"{name}.{role}"] if role else []
+            s["name"] = next(o for o in chain(options, (f"{name}({n})" for n in count(2))) if o not in taken)
+            taken.add(s["name"])
+        seen.add(name)
+    return found
+
+
 # Cited in [[Development/Resolving citations]]
 def symbols(path: str, source: str) -> list[dict]:
     """Qualified names with 1-based, inclusive lines."""
     ext = language(path).lower()
     if ext not in GRAMMARS:
-        return _fallback(ext, source)
+        return _distinct(_fallback(ext, source))
     out = []
     stack = [(parse(ext, source), "")]
     while stack:  # iterative: deep trees don't blow the stack
@@ -158,6 +184,6 @@ def symbols(path: str, source: str) -> list[dict]:
                     first = node.parent
                 while first.prev_named_sibling and first.prev_named_sibling.type == "attribute_item":
                     first = first.prev_named_sibling
-                out.append({"name": prefix, "start": first.start_point[0] + 1, "end": node.end_point[0] + 1})
+                out.append({"name": prefix, "start": first.start_point[0] + 1, "end": node.end_point[0] + 1, "role": _accessor(node)})
         stack.extend((c, prefix) for c in reversed(node.named_children))
-    return out
+    return _distinct(out)

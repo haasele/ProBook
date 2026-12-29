@@ -28,7 +28,9 @@ struct Look {
 impl Look {
     /// Applies the numbers of one `ESC[…m`.
     fn apply(&mut self, codes: &str) {
-        let mut n = codes.split([';', ':']).map(|p| p.parse::<u16>().unwrap_or(0));
+        let mut n = codes
+            .split([';', ':'])
+            .map(|p| p.parse::<u16>().unwrap_or(0));
         while let Some(code) = n.next() {
             match code {
                 0 => *self = Look::default(),
@@ -56,7 +58,11 @@ impl Look {
                         2 => Paint::Rgb(byte(), byte(), byte()),
                         _ => continue,
                     };
-                    if code == 38 { self.fg = paint } else { self.bg = paint }
+                    if code == 38 {
+                        self.fg = paint
+                    } else {
+                        self.bg = paint
+                    }
                 }
                 _ => {}
             }
@@ -75,16 +81,39 @@ impl Look {
             Paint::Index(i @ 0..=7) if self.bold && dark => Paint::Index(i + 8),
             p => p,
         };
-        let mut fg = color(fg, if self.bold { c::on_surface() } else { c::on_surface().gamma_multiply(0.85) });
+        let mut fg = color(
+            fg,
+            if self.bold {
+                c::on_surface()
+            } else {
+                c::on_surface().gamma_multiply(0.85)
+            },
+        );
         let mut bg = color(self.bg, Color32::TRANSPARENT);
         if self.inverse {
-            (fg, bg) = (if self.bg == Paint::Default { c::overlay() } else { bg }, fg);
+            (fg, bg) = (
+                if self.bg == Paint::Default {
+                    c::overlay()
+                } else {
+                    bg
+                },
+                fg,
+            );
         }
         if self.dim {
             fg = fg.gamma_multiply(0.65);
         }
         let stroke = |on: bool| Stroke::new(if on { 1.0 } else { 0.0 }, fg);
-        TextFormat { font_id: font.clone(), color: fg, background: bg, italics: self.italic, underline: stroke(self.underline), strikethrough: stroke(self.strike), line_height: Some(line), ..Default::default() }
+        TextFormat {
+            font_id: font.clone(),
+            color: fg,
+            background: bg,
+            italics: self.italic,
+            underline: stroke(self.underline),
+            strikethrough: stroke(self.strike),
+            line_height: Some(line),
+            ..Default::default()
+        }
     }
 }
 
@@ -133,7 +162,13 @@ fn runs(text: &str) -> Vec<(String, Look)> {
 
 /// What is left on each line after carriage returns (progress bars redraw their line).
 fn settle(text: &str) -> String {
-    let line = |l: &str| l.trim_end_matches('\r').rsplit('\r').next().unwrap_or_default().to_string();
+    let line = |l: &str| {
+        l.trim_end_matches('\r')
+            .rsplit('\r')
+            .next()
+            .unwrap_or_default()
+            .to_string()
+    };
     text.split('\n').map(line).collect::<Vec<_>>().join("\n")
 }
 
@@ -144,7 +179,13 @@ pub fn job(text: &str, size: f32, line: f32) -> Arc<LayoutJob> {
         static CACHE: RefCell<std::collections::HashMap<u64, Arc<LayoutJob>>> = RefCell::default();
     }
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    (text, size.to_bits(), c::on_surface().to_array(), c::is_dark()).hash(&mut h);
+    (
+        text,
+        size.to_bits(),
+        c::on_surface().to_array(),
+        c::is_dark(),
+    )
+        .hash(&mut h);
     let key = h.finish();
     if let Some(hit) = CACHE.with_borrow(|m| m.get(&key).cloned()) {
         return hit;
@@ -170,11 +211,16 @@ mod tests {
 
     #[test]
     fn reads_colors_and_drops_the_rest() {
-        let r = runs("a\x1b[1;32mb\x1b[0m\x1b[38;5;200mc\x1b[38;2;1;2;3md\x1b[39m\x1b]8;;http://x\x1b\\e\x1b]8;;\x1b\\\x1b[2K");
+        let r = runs(
+            "a\x1b[1;32mb\x1b[0m\x1b[38;5;200mc\x1b[38;2;1;2;3md\x1b[39m\x1b]8;;http://x\x1b\\e\x1b]8;;\x1b\\\x1b[2K",
+        );
         let text: String = r.iter().map(|r| r.0.as_str()).collect();
         assert_eq!(text, "abcde");
         assert_eq!((r[1].1.fg, r[1].1.bold), (Paint::Index(2), true));
-        assert_eq!((r[2].1.fg, r[3].1.fg, r[4].1), (Paint::Index(200), Paint::Rgb(1, 2, 3), Look::default()));
+        assert_eq!(
+            (r[2].1.fg, r[3].1.fg, r[4].1),
+            (Paint::Index(200), Paint::Rgb(1, 2, 3), Look::default())
+        );
         assert_eq!(runs("x\x1b[3").len(), 1); // cut off in the middle
     }
 

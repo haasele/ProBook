@@ -1,14 +1,20 @@
 //! Editing helpers of the code editor: comment toggle, duplicate and move lines, auto-closing pairs.
-use eframe::egui::{self, Event, Id, Key, Modifiers, text::{CCursor, CCursorRange}};
+use eframe::egui::{
+    self, Event, Id, Key, Modifiers,
+    text::{CCursor, CCursorRange},
+};
 
 fn byte_at(text: &str, chars: usize) -> usize {
-    text.char_indices().nth(chars).map_or(text.len(), |(b, _)| b)
+    text.char_indices()
+        .nth(chars)
+        .map_or(text.len(), |(b, _)| b)
 }
 
 /// Line comment marker for a file extension, if the language has one.
 pub fn comment_prefix(lang: &str) -> Option<&'static str> {
     match lang.to_lowercase().as_str() {
-        "py" | "sh" | "bash" | "zsh" | "fish" | "rb" | "toml" | "yaml" | "yml" | "ini" | "conf" | "cfg" | "ex" | "exs" | "ps1" | "dockerfile" | "makefile" | "r" | "pl" => Some("#"),
+        "py" | "sh" | "bash" | "zsh" | "fish" | "rb" | "toml" | "yaml" | "yml" | "ini" | "conf"
+        | "cfg" | "ex" | "exs" | "ps1" | "dockerfile" | "makefile" | "r" | "pl" => Some("#"),
         "sql" | "lua" | "hs" | "elm" => Some("--"),
         "html" | "htm" | "xml" | "md" | "markdown" | "css" | "json" | "txt" => None,
         _ => Some("//"),
@@ -19,7 +25,11 @@ pub fn comment_prefix(lang: &str) -> Option<&'static str> {
 fn line_span(text: &str, a: usize, b: usize) -> (usize, usize) {
     let (ba, bb) = (byte_at(text, a), byte_at(text, b));
     // A selection that ends right after a line break does not touch the next line.
-    let bb_eff = if bb > ba && text[..bb].ends_with('\n') { bb - 1 } else { bb };
+    let bb_eff = if bb > ba && text[..bb].ends_with('\n') {
+        bb - 1
+    } else {
+        bb
+    };
     let first = text[..ba].rfind('\n').map_or(0, |p| p + 1);
     let last = text[bb_eff..].find('\n').map_or(text.len(), |p| bb_eff + p);
     (first, last)
@@ -31,7 +41,11 @@ pub fn toggle_comment(text: &mut String, a: usize, b: usize, marker: &str) -> (u
     let lines: Vec<&str> = block.split('\n').collect();
     let active: Vec<&&str> = lines.iter().filter(|l| !l.trim().is_empty()).collect();
     let remove = !active.is_empty() && active.iter().all(|l| l.trim_start().starts_with(marker));
-    let indent = active.iter().map(|l| l.len() - l.trim_start().len()).min().unwrap_or(0);
+    let indent = active
+        .iter()
+        .map(|l| l.len() - l.trim_start().len())
+        .min()
+        .unwrap_or(0);
     let mut out: Vec<String> = Vec::new();
     let (mut d_first, mut d_total) = (0i64, 0i64);
     for (n, line) in lines.iter().enumerate() {
@@ -67,7 +81,6 @@ pub fn duplicate_lines(text: &mut String, a: usize, b: usize) -> (usize, usize) 
 pub fn move_lines(text: &mut String, a: usize, b: usize, up: bool) -> Option<(usize, usize)> {
     let (first, last) = line_span(text, a, b);
     let block = text[first..last].to_string();
-    let n = block.chars().count();
     if up {
         if first == 0 {
             return None;
@@ -76,13 +89,14 @@ pub fn move_lines(text: &mut String, a: usize, b: usize, up: bool) -> Option<(us
         let prev = text[prev_start..first - 1].to_string();
         text.replace_range(prev_start..last, &format!("{block}\n{prev}"));
         let d = prev.chars().count() + 1;
-        let _ = n;
         Some((a - d, b - d))
     } else {
         if last >= text.len() {
             return None;
         }
-        let next_end = text[last + 1..].find('\n').map_or(text.len(), |p| last + 1 + p);
+        let next_end = text[last + 1..]
+            .find('\n')
+            .map_or(text.len(), |p| last + 1 + p);
         let next = text[last + 1..next_end].to_string();
         text.replace_range(first..next_end, &format!("{next}\n{block}"));
         let d = next.chars().count() + 1;
@@ -115,12 +129,20 @@ pub fn pair(text: &mut String, a: usize, b: usize, ch: char) -> Option<(usize, u
             return Some((a + 1, a + 1));
         }
         // No pair inside a word (don't, it's) or right after another quote.
-        if text[..ba].chars().last().is_some_and(|p| p.is_alphanumeric() || p == ch) {
+        if text[..ba]
+            .chars()
+            .last()
+            .is_some_and(|p| p.is_alphanumeric() || p == ch)
+        {
             return None;
         }
     }
     // Only close when the next character cannot be part of an expression.
-    if text[ba..].chars().next().is_some_and(|n| n.is_alphanumeric()) {
+    if text[ba..]
+        .chars()
+        .next()
+        .is_some_and(|n| n.is_alphanumeric())
+    {
         return None;
     }
     text.insert_str(ba, &format!("{ch}{close}"));
@@ -150,9 +172,16 @@ pub fn handle(ctx: &egui::Context, id: Id, text: &mut String, lang: &str) -> boo
     if !ctx.memory(|m| m.has_focus(id)) {
         return false;
     }
-    let Some(mut state) = egui::TextEdit::load_state(ctx, id) else { return false };
-    let Some(range) = state.cursor.char_range() else { return false };
-    let (mut a, mut b) = (usize::from(range.primary.index), usize::from(range.secondary.index));
+    let Some(mut state) = egui::TextEdit::load_state(ctx, id) else {
+        return false;
+    };
+    let Some(range) = state.cursor.char_range() else {
+        return false;
+    };
+    let (mut a, mut b) = (
+        usize::from(range.primary.index),
+        usize::from(range.secondary.index),
+    );
     let reversed = a > b;
     if reversed {
         std::mem::swap(&mut a, &mut b);
@@ -160,8 +189,10 @@ pub fn handle(ctx: &egui::Context, id: Id, text: &mut String, lang: &str) -> boo
     let mut changed = false;
     let (comment, dup, up, down) = ctx.input_mut(|i| {
         (
-            i.consume_key(Modifiers::COMMAND, Key::Slash) || i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::Slash),
-            i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::D) || i.consume_key(Modifiers::COMMAND, Key::D),
+            i.consume_key(Modifiers::COMMAND, Key::Slash)
+                || i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::Slash),
+            i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::D)
+                || i.consume_key(Modifiers::COMMAND, Key::D),
             i.consume_key(Modifiers::ALT, Key::ArrowUp),
             i.consume_key(Modifiers::ALT, Key::ArrowDown),
         )
@@ -174,16 +205,23 @@ pub fn handle(ctx: &egui::Context, id: Id, text: &mut String, lang: &str) -> boo
         (a, b) = duplicate_lines(text, a, b);
         changed = true;
     }
-    if (up || down) && let Some(r) = move_lines(text, a, b, up) {
+    if (up || down)
+        && let Some(r) = move_lines(text, a, b, up)
+    {
         (a, b) = r;
         changed = true;
     }
     // Typed brackets and quotes.
     let typed: Vec<(usize, char)> = ctx.input(|i| {
-        i.events.iter().enumerate().filter_map(|(n, e)| match e {
-            Event::Text(s) => Some((n, s.chars().next().filter(|_| s.chars().count() == 1)?)),
-            _ => None,
-        }).take(1).collect()
+        i.events
+            .iter()
+            .enumerate()
+            .filter_map(|(n, e)| match e {
+                Event::Text(s) => Some((n, s.chars().next().filter(|_| s.chars().count() == 1)?)),
+                _ => None,
+            })
+            .take(1)
+            .collect()
     });
     let mut consumed: Vec<usize> = Vec::new();
     // Only the first typed character of a frame: later ones depend on where the caret ends up.
@@ -205,7 +243,11 @@ pub fn handle(ctx: &egui::Context, id: Id, text: &mut String, lang: &str) -> boo
     }
     if changed {
         let (p, s) = if reversed { (b, a) } else { (a, b) };
-        state.cursor.set_char_range(Some(CCursorRange { primary: CCursor::new(p), secondary: CCursor::new(s), h_pos: None }));
+        state.cursor.set_char_range(Some(CCursorRange {
+            primary: CCursor::new(p),
+            secondary: CCursor::new(s),
+            h_pos: None,
+        }));
         state.store(ctx, id);
     }
     changed

@@ -137,8 +137,8 @@ class Notebook:
             found = self._resolve(cite)
         except Exception as e:
             return {**entry, "status": "broken", "problem": str(e)}
-        known = reviewed.get(f"{name}|{cite}", found["hash"])
-        entry |= {"status": "ok" if known == found["hash"] else "changed", "file": str(self.vault.repo_dir(cite.repo) / cite.path),
+        known = reviewed.get(f"{name}|{cite}")
+        entry |= {"status": "unreviewed" if known is None else "ok" if known == found["hash"] else "changed", "file": str(self.vault.repo_dir(cite.repo) / cite.path),
                   "start": found["start"], "end": found["end"]}
         return {**entry, "lang": found["lang"], "code": found["code"]} if code else entry
 
@@ -224,10 +224,8 @@ class Notebook:
     def _save(self, name: str, text: str, base: str | None) -> dict:
         if not text.endswith("\n"):
             text += "\n"
-        done = self.vault.save_note(name, text, base)
+        done = self.app.call("note.write", {"name": name, "text": text, "base": base})
         text = self.vault.read_note(name)
-        # Remembers what the citations look like now, so that later changes to the code stand out.
-        self.app.call("render", {"note": name, "text": text})
         problems = [c for c in self.read(name, False)["citations"] if c["status"] == "broken"]
         return {"name": name, "path": str(self.vault._note(name)), "version": version(text), "problems": problems,
                 **({"conflict": done["conflict"]} if "conflict" in done else {})}
@@ -265,7 +263,9 @@ def fence(lang: str, code: str) -> str:
 
 def _problem(p: dict) -> str:
     where = f"{p['note']}:{p['note_line']}  {p['cite']}"
-    return f"{where}\n  {p['status']}: " + (p["problem"] if p["status"] == "broken" else f"the code differs from the last review ({p['file']}:{p['start']}-{p['end']})")
+    why = {"changed": "the code differs from the last review",
+           "unreviewed": "the note was written outside of ProBook, so changes since then are unknown. Compare it with the code, then run `probook review`"}
+    return f"{where}\n  {p['status']}: " + (p["problem"] if p["status"] == "broken" else f"{why[p['status']]} ({p['file']}:{p['start']}-{p['end']})")
 
 
 def show(kind: str, d: dict) -> str:
@@ -280,7 +280,7 @@ def show(kind: str, d: dict) -> str:
             if c["status"] == "broken":
                 parts.append(f"{c['cite']}\nbroken: {c['problem']}")
             elif "code" in c:
-                note = "  (changed since the last review)" if c["status"] == "changed" else ""
+                note = {"changed": "  (changed since the last review)", "unreviewed": "  (never reviewed)"}.get(c["status"], "")
                 parts.append(f"{c['cite']}\n{c['file']}:{c['start']}-{c['end']}{note}\n{fence(c['lang'], c['code'])}")
         return "\n\n".join(parts)
     if kind == "search":

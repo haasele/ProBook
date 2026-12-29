@@ -1,11 +1,11 @@
 //! Connection to the Python backend: JSON lines over pipes.
+use crate::platform;
 use anyhow::{Context as _, Result};
 use eframe::egui;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
-use std::path::PathBuf;
-use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::mpsc::{channel, Receiver};
+use std::process::{Child, ChildStdin, Stdio};
+use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
 pub struct Backend {
@@ -15,53 +15,64 @@ pub struct Backend {
     next: u64,
 }
 
-/// Looks at the environment variable, next to the program, then in the source tree.
-pub fn backend_dir() -> PathBuf {
-    if let Some(d) = std::env::var_os("PROBOOK_BACKEND") {
-        return d.into();
-    }
-    std::env::current_exe()
-        .ok()
-        .and_then(|e| e.parent().map(|p| p.join("backend")))
-        .filter(|p| p.is_dir())
-        .unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../backend")))
-}
-
 impl Backend {
     pub fn start(ctx: egui::Context) -> Result<Backend> {
-        let dir = backend_dir();
+        let dir = platform::backend_dir();
         // uv sets up the environment and Python by itself on the first start.
-        let uv = std::env::var_os("PROBOOK_UV").unwrap_or_else(|| "uv".into());
-        let mut child = Command::new(uv)
-            .args(["run", "--frozen", "--no-dev", "python", "-u", "-m", "probook"])
+        let mut child = platform::command(platform::uv())
+            .args([
+                "run", "--frozen", "--no-dev", "python", "-u", "-m", "probook",
+            ])
+            .envs(platform::backend_environment())
             .current_dir(&dir)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
-            .with_context(|| format!("uv was not found or {} is missing (https://docs.astral.sh/uv/)", dir.display()))?;
+            .with_context(|| {
+                format!(
+                    "uv was not found or {} is missing (https://docs.astral.sh/uv/)",
+                    dir.display()
+                )
+            })?;
         let stdin = child.stdin.take();
         let stdout = child.stdout.take().context("stdout")?;
         let (tx, replies) = channel();
         std::thread::spawn(move || {
-            for line in BufReader::new(stdout).lines().map_while(std::result::Result::ok) {
-                if let Ok(v) = serde_json::from_str(&line) {
-                    if tx.send(v).is_err() {
-                        break;
+            for line in BufReader::new(stdout)
+                .lines()
+                .map_while(std::result::Result::ok)
+            {
+                match serde_json::from_str(&line) {
+                    Ok(v) => {
+                        if tx.send(v).is_err() {
+                            break;
+                        }
+                        ctx.request_repaint();
                     }
-                    ctx.request_repaint();
+                    Err(e) => eprintln!("probook: unreadable line from the backend: {e}"),
                 }
             }
             let _ = tx.send(json!({"id": 0, "error": "Backend stopped"}));
             ctx.request_repaint();
         });
-        Ok(Backend { child: Some(child), stdin, replies, next: 0 })
+        Ok(Backend {
+            child: Some(child),
+            stdin,
+            replies,
+            next: 0,
+        })
     }
 
     /// Placeholder when the process could not be spawned: reports "stopped" once.
     pub fn dead() -> Backend {
         let (tx, replies) = channel();
         let _ = tx.send(json!({"id": 0, "error": "Backend stopped"}));
-        Backend { child: None, stdin: None, replies, next: 0 }
+        Backend {
+            child: None,
+            stdin: None,
+            replies,
+            next: 0,
+        }
     }
 
     // Cited in [[Development/Protocol]]

@@ -11,7 +11,10 @@ fn base64(data: &[u8]) -> String {
     const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(data.len() / 3 * 4 + 4);
     for chunk in data.chunks(3) {
-        let n = chunk.iter().enumerate().fold(0u32, |acc, (i, b)| acc | (*b as u32) << (16 - 8 * i));
+        let n = chunk
+            .iter()
+            .enumerate()
+            .fold(0u32, |acc, (i, b)| acc | (*b as u32) << (16 - 8 * i));
         for i in 0..4 {
             if i <= chunk.len() {
                 out.push(T[(n >> (18 - 6 * i) & 63) as usize] as char);
@@ -28,12 +31,24 @@ fn hex(c: Color32) -> String {
 }
 
 fn escape(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
 }
 
 fn markdown(md: &str) -> String {
     let mut out = String::new();
-    html::push_html(&mut out, Parser::new_ext(md, Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS | Options::ENABLE_FOOTNOTES));
+    html::push_html(
+        &mut out,
+        Parser::new_ext(
+            md,
+            Options::ENABLE_TABLES
+                | Options::ENABLE_STRIKETHROUGH
+                | Options::ENABLE_TASKLISTS
+                | Options::ENABLE_FOOTNOTES,
+        ),
+    );
     out
 }
 
@@ -46,7 +61,13 @@ fn code_html(code: &str, lang: &str) -> String {
             out.push('\n');
         }
         for s in spans {
-            let _ = write!(out, "<span style=\"color:{}{}\">{}</span>", hex(s.color), if s.italic { ";font-style:italic" } else { "" }, escape(&s.text));
+            let _ = write!(
+                out,
+                "<span style=\"color:{}{}\">{}</span>",
+                hex(s.color),
+                if s.italic { ";font-style:italic" } else { "" },
+                escape(&s.text)
+            );
         }
     }
     out
@@ -65,18 +86,37 @@ fn text_html(md: &str) -> String {
         if t.starts_with("```") || t.starts_with("~~~") {
             fence = !fence;
         }
-        if !fence && let Some(head) = t.strip_prefix('>').map(str::trim_start).and_then(|h| h.strip_prefix("[!")) && let Some((kind, title)) = head.split_once(']') {
+        if !fence
+            && let Some(head) = t
+                .strip_prefix('>')
+                .map(str::trim_start)
+                .and_then(|h| h.strip_prefix("[!"))
+            && let Some((kind, title)) = head.split_once(']')
+        {
             out.push_str(&markdown(&std::mem::take(&mut plain)));
             let mut body = Vec::new();
             i += 1;
             while i < lines.len() && lines[i].trim_start().starts_with('>') {
-                body.push(lines[i].trim_start().trim_start_matches('>').strip_prefix(' ').unwrap_or_else(|| lines[i].trim_start().trim_start_matches('>')));
+                body.push(
+                    lines[i]
+                        .trim_start()
+                        .trim_start_matches('>')
+                        .strip_prefix(' ')
+                        .unwrap_or_else(|| lines[i].trim_start().trim_start_matches('>')),
+                );
                 i += 1;
             }
             let kind = kind.to_lowercase();
             let (fg, bg) = live::callout(&kind);
             let title = title.trim();
-            let title = if title.is_empty() { kind.chars().next().map(|f| f.to_uppercase().collect::<String>() + &kind[f.len_utf8()..]).unwrap_or_default() } else { title.to_string() };
+            let title = if title.is_empty() {
+                kind.chars()
+                    .next()
+                    .map(|f| f.to_uppercase().collect::<String>() + &kind[f.len_utf8()..])
+                    .unwrap_or_default()
+            } else {
+                title.to_string()
+            };
             let _ = write!(
                 out,
                 "<div class=\"callout\" style=\"border-left-color:{};background:{}\"><div class=\"callout-title\" style=\"color:{}\">{}</div>{}</div>",
@@ -101,7 +141,13 @@ fn str_of<'a>(v: &'a Value, k: &str) -> &'a str {
 }
 
 /// The whole document. `segments` are the backend's rendered pieces (text, citations, code).
-pub fn page(title: &str, segments: &[Value], fallback: &str, ui_font: Option<&str>, code_font: Option<&str>) -> String {
+pub fn page(
+    title: &str,
+    segments: &[Value],
+    fallback: &str,
+    ui_font: Option<&str>,
+    code_font: Option<&str>,
+) -> String {
     let mut body = String::new();
     if segments.is_empty() {
         body.push_str(&text_html(fallback));
@@ -110,21 +156,38 @@ pub fn page(title: &str, segments: &[Value], fallback: &str, ui_font: Option<&st
         match str_of(seg, "type") {
             "text" => body.push_str(&text_html(str_of(seg, "text"))),
             "cite" => {
-                let _ = write!(body, "<figure class=\"cite\"><figcaption>{}", escape(str_of(seg, "title")));
+                let _ = write!(
+                    body,
+                    "<figure class=\"cite\"><figcaption>{}",
+                    escape(str_of(seg, "title"))
+                );
                 if let Some(start) = seg["start"].as_u64() {
-                    let _ = write!(body, "<span class=\"lines\">{}</span>", crate::widgets::lines_label(start, seg["end"].as_u64()));
+                    let _ = write!(
+                        body,
+                        "<span class=\"lines\">{}</span>",
+                        crate::widgets::lines_label(start, seg["end"].as_u64())
+                    );
                 }
                 body.push_str("</figcaption>");
                 if let Some(e) = seg["error"].as_str() {
                     let _ = write!(body, "<p class=\"error\">{}</p>", escape(e));
                 } else {
-                    let _ = write!(body, "<pre><code>{}</code></pre>", code_html(str_of(seg, "code"), str_of(seg, "lang")));
+                    let _ = write!(
+                        body,
+                        "<pre><code>{}</code></pre>",
+                        code_html(str_of(seg, "code"), str_of(seg, "lang"))
+                    );
                 }
                 body.push_str("</figure>");
             }
             _ => {
                 let (lang, code) = (str_of(seg, "lang"), str_of(seg, "code"));
-                let _ = write!(body, "<figure class=\"code\"><figcaption>{}</figcaption><pre><code>{}</code></pre></figure>", escape(if lang.is_empty() { "text" } else { lang }), code_html(code, lang));
+                let _ = write!(
+                    body,
+                    "<figure class=\"code\"><figcaption>{}</figcaption><pre><code>{}</code></pre></figure>",
+                    escape(if lang.is_empty() { "text" } else { lang }),
+                    code_html(code, lang)
+                );
             }
         }
     }
@@ -181,15 +244,43 @@ img{{max-width:100%}} li input{{margin-right:.5em}}
     )
 }
 
-/// Prints `html` to `pdf` with a headless Chromium-based browser.
-pub fn print_pdf(html: &std::path::Path, pdf: &std::path::Path, profile: &std::path::Path) -> Result<(), String> {
-    use std::process::{Command, Stdio};
-    let browser = ["chromium", "google-chrome-stable", "google-chrome", "chrome"]
+fn find_browser() -> Option<std::path::PathBuf> {
+    let known = [
+        "chromium",
+        "google-chrome-stable",
+        "google-chrome",
+        "chrome",
+    ];
+    // On macOS and Windows browsers are not in PATH.
+    let mut places: Vec<std::path::PathBuf> = [
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/Applications/Chromium.app/Contents/MacOS/Chromium",
+        "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    ]
+    .map(Into::into)
+    .into();
+    for folder in ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"] {
+        if let Some(folder) = std::env::var_os(folder).map(std::path::PathBuf::from) {
+            places.push(folder.join("Google/Chrome/Application/chrome.exe"));
+            places.push(folder.join("Microsoft/Edge/Application/msedge.exe"));
+        }
+    }
+    known
         .into_iter()
-        .find(|b| std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(b).is_file())))
-        .ok_or("No Chromium or Chrome found to print the PDF")?;
+        .find_map(crate::platform::in_path)
+        .or_else(|| places.into_iter().find(|p| p.is_file()))
+}
+
+/// Prints `html` to `pdf` with a headless Chromium-based browser.
+pub fn print_pdf(
+    html: &std::path::Path,
+    pdf: &std::path::Path,
+    profile: &std::path::Path,
+) -> Result<(), String> {
+    use std::process::Stdio;
+    let browser = find_browser().ok_or("No Chromium or Chrome found to print the PDF")?;
     let _ = std::fs::remove_file(pdf);
-    let mut child = Command::new(browser)
+    let mut child = crate::platform::command(&browser)
         .arg("--headless=new")
         .arg("--disable-gpu")
         .arg("--no-pdf-header-footer")
@@ -199,20 +290,25 @@ pub fn print_pdf(html: &std::path::Path, pdf: &std::path::Path, profile: &std::p
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
-        .map_err(|e| format!("Could not start {browser}: {e}"))?;
+        .map_err(|e| format!("Could not start {}: {e}", browser.display()))?;
     let start = std::time::Instant::now();
     loop {
         match child.try_wait() {
             Ok(Some(_)) => break,
             Ok(None) if start.elapsed().as_secs() > 60 => {
                 let _ = child.kill();
+                let _ = child.wait();
                 return Err("Printing took too long".into());
             }
             Ok(None) => std::thread::sleep(std::time::Duration::from_millis(100)),
             Err(e) => return Err(e.to_string()),
         }
     }
-    if pdf.is_file() { Ok(()) } else { Err("The browser did not produce a PDF".into()) }
+    if pdf.is_file() {
+        Ok(())
+    } else {
+        Err("The browser did not produce a PDF".into())
+    }
 }
 
 #[cfg(test)]
@@ -239,10 +335,22 @@ mod tests {
     #[test]
     fn prints_a_pdf_when_a_browser_exists() {
         let keep = std::env::var_os("PROBOOK_PDF_DIR").map(std::path::PathBuf::from);
-        let dir = keep.clone().unwrap_or_else(|| std::env::temp_dir().join(format!("probook-pdf-{}", std::process::id())));
+        let dir = keep.clone().unwrap_or_else(|| {
+            std::env::temp_dir().join(format!("probook-pdf-{}", std::process::id()))
+        });
         std::fs::create_dir_all(&dir).unwrap();
         let (html, pdf) = (dir.join("a.html"), dir.join("a.pdf"));
-        std::fs::write(&html, page("Test", &[], "# Hi\n\n> [!tip] Nice\n> text\n\n```rust\nfn main() {}\n```\n", None, None)).unwrap();
+        std::fs::write(
+            &html,
+            page(
+                "Test",
+                &[],
+                "# Hi\n\n> [!tip] Nice\n> text\n\n```rust\nfn main() {}\n```\n",
+                None,
+                None,
+            ),
+        )
+        .unwrap();
         match print_pdf(&html, &pdf, &dir.join("profile")) {
             Ok(()) => assert!(std::fs::read(&pdf).unwrap().starts_with(b"%PDF")),
             Err(e) => eprintln!("skipped: {e}"),

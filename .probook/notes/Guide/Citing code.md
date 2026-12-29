@@ -35,14 +35,45 @@ You don't have to type this:
 > [!info] Which languages have symbols?
 > Python, Rust, JavaScript, TypeScript, Go, Java, C, C++ and PHP. Also headings in Markdown, sections in TOML, top-level keys in JSON and YAML, and rules in CSS. Cite anything else by lines or as a whole file.
 
+## The same name twice
+
+Some names exist more than once in a file. The first one keeps its name, the others get an addition:
+
+```text
+![[shop:cart.py::Cart.total]]              the property itself
+![[shop:cart.py::Cart.total.setter]]       its setter, also .deleter
+![[shop:cart.py::parse(2)]]                the second parse
+```
+
+The sidebar and `probook symbols FILE` show the exact names.
+
 ## When the code changes
 
-The note always shows the current code. But your text next to it can go out of date. So ProBook remembers which version you reviewed and marks citations that changed since.
+The note always shows the current code. But your text next to it can go out of date. So ProBook remembers which version you reviewed and marks citations that changed since, in every view except the source view.
 
 1. Read whether your text is still right, and adjust it.
-2. Mark the citation as reviewed.
+2. Click **Mark as reviewed** on the card.
 
-In a terminal, `probook check` finds all broken and changed citations, see [[Command line]].
+In a terminal, `probook check` finds all broken, changed and unreviewed citations, see [[Command line]].
+
+> [!info] Notes written outside of ProBook
+> When you save a citation in ProBook, its code counts as reviewed. If you write the note with another editor, ProBook cannot know which version you had in mind. The citation then says “Not reviewed yet” until you mark it. Opening the note is not enough.
+
+## What the check cannot see
+
+Only the cited lines count, not what they use. An example:
+
+```python
+RATE = 0.19
+
+def gross(net):
+    return net * (1 + RATE)
+```
+
+A note cites `gross` and says “we add 19 %”. If `RATE` becomes `0.07`, nothing is marked, because `gross` itself is the same as before. The same goes for functions that it calls, base classes and settings.
+
+> [!warning] Cite every place that your text talks about
+> If your text names a value, cite the line with that value too, such as `![[shop:cart.py#L1]]`. A change there is then marked.
 
 ## History
 

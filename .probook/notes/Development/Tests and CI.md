@@ -4,9 +4,12 @@
 |---|---|
 | Backend, CLI, MCP, TUI | `uv run --project backend pytest backend` |
 | Rust | `cargo test` |
-| Lints | `cargo clippy --all-targets` |
+| Format | `cargo fmt --check` |
+| Lints | `cargo clippy --all-targets --all-features -- -D warnings` |
 | Window with real servers | see below |
 | These docs | `probook check` |
+
+The lints forbid `unwrap`, `expect` and `panic!` outside of tests (`Cargo.toml`, `clippy.toml`).
 
 ## Backend
 
@@ -34,3 +37,11 @@ They need basedpyright, Ruff, vtsls, gopls, rust-analyzer, clangd and ffmpeg. Th
 ![[probook:.github/workflows/ci.yml]]
 
 The end-to-end tests and Clippy don't run there yet.
+
+## Releases
+
+A tag such as `v0.1.0` starts `.github/workflows/release.yml`. It builds the packages for Windows, macOS and Linux, installs each one on a clean machine, creates a notebook with it and only then publishes them. `packaging/README.md` explains the parts.
+
+An installed ProBook finds its backend next to the program and keeps Python outside of the package:
+
+![[probook:crates/app/src/platform.rs::backend_environment]]

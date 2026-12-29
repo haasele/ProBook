@@ -44,11 +44,17 @@ pub struct Slot {
 impl Slot {
     pub fn new(job: RunJob, outputs: &Outputs) -> Self {
         let output = outputs.get(&job.key).cloned();
-        Slot { running: output.as_ref().is_some_and(|o| o.1 == RUNNING), job, output }
+        Slot {
+            running: output.as_ref().is_some_and(|o| o.1 == RUNNING),
+            job,
+            output,
+        }
     }
 
     pub fn height(&self) -> f32 {
-        self.output.as_ref().map_or(0.0, |(_, t)| t.lines().count().clamp(1, SHOWN) as f32 * LINE + 2.0 * PAD + 8.0)
+        self.output.as_ref().map_or(0.0, |(_, t)| {
+            t.lines().count().clamp(1, SHOWN) as f32 * LINE + 2.0 * PAD + 8.0
+        })
     }
 }
 
@@ -62,20 +68,43 @@ pub enum Click {
 pub fn button(ui: &egui::Ui, center: egui::Pos2, running: bool, id: egui::Id) -> Option<Click> {
     let rect = Rect::from_center_size(center, vec2(30.0, 30.0));
     let r = ui.interact(rect, id, ON_TEXT);
-    let (icon, tip) = if running { (icons::STOP, "Stop") } else { (icons::PLAY_ARROW, "Run (Ctrl+Enter)") };
+    let (icon, tip) = if running {
+        (icons::STOP, "Stop")
+    } else {
+        (icons::PLAY_ARROW, "Run (Ctrl+Enter)")
+    };
     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tip));
     if r.hovered() {
-        ui.painter().rect_filled(rect, radius(15.0), c::on_surface().gamma_multiply(0.1));
+        ui.painter()
+            .rect_filled(rect, radius(15.0), c::on_surface().gamma_multiply(0.1));
     }
-    ui.painter().text(center, egui::Align2::CENTER_CENTER, icon, crate::theme::icon_font(true, 20.0), c::primary());
-    r.on_hover_text(tip).on_hover_cursor(egui::CursorIcon::PointingHand).clicked().then_some(if running { Click::Stop } else { Click::Run })
+    ui.painter().text(
+        center,
+        egui::Align2::CENTER_CENTER,
+        icon,
+        crate::theme::icon_font(true, 20.0),
+        c::primary(),
+    );
+    r.on_hover_text(tip)
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .clicked()
+        .then_some(if running { Click::Stop } else { Click::Run })
 }
 
 /// The output box. `rect`: fixed place inside a live note, or `None` to flow with the page.
-pub fn show(ui: &mut egui::Ui, rect: Option<Rect>, ok: bool, text: &str, id: egui::Id) -> Option<Click> {
+pub fn show(
+    ui: &mut egui::Ui,
+    rect: Option<Rect>,
+    ok: bool,
+    text: &str,
+    id: egui::Id,
+) -> Option<Click> {
     let fg = c::on_surface_variant();
     // An outline keeps the box visible on see-through themes; red marks a failure without tinting the text colors.
-    let (bg, edge) = (c::container(), if ok { c::outline_variant() } else { c::error() });
+    let (bg, edge) = (
+        c::container(),
+        if ok { c::outline_variant() } else { c::error() },
+    );
     let content = |ui: &mut egui::Ui| {
         ui.spacing_mut().interact_size.y = LINE;
         if text == RUNNING {
@@ -84,7 +113,14 @@ pub fn show(ui: &mut egui::Ui, rect: Option<Rect>, ok: bool, text: &str, id: egu
                 ui.label(RichText::new("Running…").color(fg));
             });
         } else if text.trim().is_empty() {
-            ui.label(RichText::new(if ok { "Finished without output" } else { "Failed without output" }).color(fg));
+            ui.label(
+                RichText::new(if ok {
+                    "Finished without output"
+                } else {
+                    "Failed without output"
+                })
+                .color(fg),
+            );
         } else {
             let job = crate::ansi::job(text.trim_end(), 12.5, LINE);
             ui.add(egui::Label::new(job).selectable(true).extend());
@@ -93,10 +129,25 @@ pub fn show(ui: &mut egui::Ui, rect: Option<Rect>, ok: bool, text: &str, id: egu
     let area = match rect {
         Some(rect) => {
             ui.interact(rect, id.with("back"), ON_TEXT);
-            ui.painter().rect(rect, radius(12.0), bg, egui::Stroke::new(1.0, edge), egui::StrokeKind::Inside);
-            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink(PAD)).id_salt(id));
+            ui.painter().rect(
+                rect,
+                radius(12.0),
+                bg,
+                egui::Stroke::new(1.0, edge),
+                egui::StrokeKind::Inside,
+            );
+            let mut child = ui.new_child(
+                egui::UiBuilder::new()
+                    .max_rect(rect.shrink(PAD))
+                    .id_salt(id),
+            );
             // The reason of a failure stands at the end.
-            egui::ScrollArea::both().id_salt(id).auto_shrink(false).min_scrolled_height(0.0).stick_to_bottom(!ok).show(&mut child, content);
+            egui::ScrollArea::both()
+                .id_salt(id)
+                .auto_shrink(false)
+                .min_scrolled_height(0.0)
+                .stick_to_bottom(!ok)
+                .show(&mut child, content);
             rect
         }
         None => {
@@ -104,7 +155,10 @@ pub fn show(ui: &mut egui::Ui, rect: Option<Rect>, ok: bool, text: &str, id: egu
                 .stroke(egui::Stroke::new(1.0, edge))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
-                    egui::ScrollArea::horizontal().id_salt(id).auto_shrink([false, true]).show(ui, content);
+                    egui::ScrollArea::horizontal()
+                        .id_salt(id)
+                        .auto_shrink([false, true])
+                        .show(ui, content);
                 })
                 .response
                 .rect
@@ -113,24 +167,64 @@ pub fn show(ui: &mut egui::Ui, rect: Option<Rect>, ok: bool, text: &str, id: egu
     if text == RUNNING {
         return None;
     }
-    let close = Rect::from_center_size(pos2(area.right() - 16.0, area.top() + 16.0), vec2(22.0, 22.0));
+    let close = Rect::from_center_size(
+        pos2(area.right() - 16.0, area.top() + 16.0),
+        vec2(22.0, 22.0),
+    );
     let r = ui.interact(close, id.with("clear"), ON_TEXT);
-    ui.painter().rect_filled(close, radius(11.0), if r.hovered() { c::container_highest() } else { bg });
-    ui.painter().text(close.center(), egui::Align2::CENTER_CENTER, icons::CLOSE, crate::theme::icon_font(false, 15.0), fg);
-    r.on_hover_text("Clear output").on_hover_cursor(egui::CursorIcon::PointingHand).clicked().then_some(Click::Clear)
+    ui.painter().rect_filled(
+        close,
+        radius(11.0),
+        if r.hovered() {
+            c::container_highest()
+        } else {
+            bg
+        },
+    );
+    ui.painter().text(
+        close.center(),
+        egui::Align2::CENTER_CENTER,
+        icons::CLOSE,
+        crate::theme::icon_font(false, 15.0),
+        fg,
+    );
+    r.on_hover_text("Clear output")
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .clicked()
+        .then_some(Click::Clear)
 }
 
 /// Everything in a note that can run, in order: code blocks by opening line, citations by index.
-pub fn slots(note: &str, text: &str, segments: &[Value], outputs: &Outputs) -> (HashMap<usize, Slot>, Vec<Option<Slot>>) {
+pub fn slots(
+    note: &str,
+    text: &str,
+    segments: &[Value],
+    outputs: &Outputs,
+) -> (HashMap<usize, Slot>, Vec<Option<Slot>>) {
     let str_of = |v: &Value, k: &str| v[k].as_str().unwrap_or_default().to_string();
-    let runnable: Vec<String> = segments.iter().filter(|s| s["type"] == "code" && s["runnable"] == true).map(|s| str_of(s, "lang")).collect();
+    let runnable: Vec<String> = segments
+        .iter()
+        .filter(|s| s["type"] == "code" && s["runnable"] == true)
+        .map(|s| str_of(s, "lang"))
+        .collect();
     let mut keys = Keys::default();
     let blocks = crate::live::code_blocks(text)
         .into_iter()
         .filter(|(_, lang, _)| runnable.contains(lang))
         .map(|(line, lang, code)| {
             let key = keys.next(note, &lang, &code);
-            (line, Slot::new(RunJob { lang, code, key, cite: None }, outputs))
+            (
+                line,
+                Slot::new(
+                    RunJob {
+                        lang,
+                        code,
+                        key,
+                        cite: None,
+                    },
+                    outputs,
+                ),
+            )
         })
         .collect();
     let mut keys = Keys::default();
@@ -145,7 +239,12 @@ pub fn slots(note: &str, text: &str, segments: &[Value], outputs: &Outputs) -> (
 pub fn cite_job(note: &str, seg: &Value, keys: &mut Keys) -> RunJob {
     let text = |k: &str| seg[k].as_str().unwrap_or_default().to_string();
     let (cite, code) = (text("cite"), text("code"));
-    RunJob { lang: text("lang"), key: keys.next(note, &cite, &code), code, cite: Some(cite) }
+    RunJob {
+        lang: text("lang"),
+        key: keys.next(note, &cite, &code),
+        code,
+        cite: Some(cite),
+    }
 }
 
 impl Gui {
@@ -202,6 +301,9 @@ mod tests {
         lines.sort();
         assert_eq!(lines, [1, 7]); // not the text block, not the unfinished one
         assert_ne!(blocks[&1].job.key, blocks[&7].job.key);
-        assert_eq!(cites[0].as_ref().and_then(|s| s.job.cite.as_deref()), Some("![[r:a.py]]"));
+        assert_eq!(
+            cites[0].as_ref().and_then(|s| s.job.cite.as_deref()),
+            Some("![[r:a.py]]")
+        );
     }
 }

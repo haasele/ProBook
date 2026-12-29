@@ -21,6 +21,7 @@ def project(tmp_path, monkeypatch):
     (p / "src/cart.py").write_text("class Cart:\n    def total(self):\n        return 1\n\n\ndef tax(x):\n    return x\n")
     monkeypatch.setenv("PROBOOK_CWD", str(p))
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     assert main(["init"]) == 0
     return p
@@ -70,6 +71,31 @@ def test_citing_and_checking(project, capsys, monkeypatch):
     code.write_text(code.read_text().replace("total", "amount"))
     assert ask(capsys, "check", code=1)["problems"][0]["status"] == "broken"
     assert ask(capsys, "append", "Cart", "![[shop:gone.py]]")["problems"][-1]["cite"] == "![[shop:gone.py]]"
+
+
+def test_notes_from_elsewhere_are_not_reviewed(project, capsys):
+    code, notes = project / "src/cart.py", project / ".probook/notes"
+    cite = "![[shop:src/cart.py::tax]]"
+    (notes / "Tax.md").write_text(f"# Tax\n\n{cite}\n", encoding="utf-8")
+    code.write_text(code.read_text().replace("return x", "return -x"))
+    [p] = ask(capsys, "check", code=1)["problems"]
+    assert p["status"] == "unreviewed"
+    # Looking at it or editing around it is no review.
+    app = agent.Notebook(project).app
+    seg = lambda: next(s for s in app.call("render", {"note": "Tax", "text": (notes / "Tax.md").read_text()})["segments"] if s["type"] == "cite")  # noqa: E731
+    assert seg()["unreviewed"] and not seg()["stale"]
+    ask(capsys, "append", "Tax", "More text")
+    assert ask(capsys, "check", code=1)["problems"][0]["status"] == "unreviewed"
+    ask(capsys, "review", "Tax")
+    assert ask(capsys, "check")["problems"] == [] and not seg()["unreviewed"]
+    # A citation that is just being typed is not on disk yet and gets no hint.
+    typed = app.call("render", {"note": "Tax", "text": "![[shop:src/cart.py::Cart]]"})["segments"][0]
+    assert not typed["unreviewed"] and not typed["stale"]
+    # Copies take the state along.
+    copy = app.call("note.copy", {"name": "Tax"})["name"]
+    assert ask(capsys, "check", copy)["problems"] == []
+    code.write_text(code.read_text().replace("return -x", "return 0"))
+    assert {(p["note"], p["status"]) for p in ask(capsys, "check", code=1)["problems"]} == {("Tax", "changed"), (copy, "changed")}
 
 
 def test_writing_overwrites_nothing(project, capsys):

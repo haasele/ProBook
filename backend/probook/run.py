@@ -143,7 +143,7 @@ def _kill(proc) -> None:
         if os.name == "posix":
             os.killpg(proc.pid, signal.SIGKILL)
         else:
-            proc.kill()
+            subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
     except OSError:
         pass
 
@@ -156,10 +156,12 @@ class Runner:
         self._lines = None
         self._lock = threading.Lock()
         self._single = set()
+        self._stopped = set()
 
     def reset(self):
         """Without the lock: has to be able to stop a block that hangs."""
         for proc in list(self._single):
+            self._stopped.add(proc)
             _kill(proc)
         proc, self._proc = self._proc, None
         if proc:
@@ -211,7 +213,7 @@ class Runner:
     def _once(self, kind, code, cwd, timeout, place) -> dict:
         env = _environment()
         hint = ""
-        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryFile() as cap:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, tempfile.TemporaryFile() as cap:
             if kind == "py":
                 command, hint = _uv(place, code, Path(tmp))
                 paths = [str(p) for f in _upwards(place) for p in (f, f / "src")] if place else []
@@ -256,11 +258,13 @@ class Runner:
                     _kill(proc)  # background processes of the snippet too
                     proc.wait()
                     self._single.discard(proc)
+                    stopped = proc in self._stopped
+                    self._stopped.discard(proc)
             cap.seek(0)
             text = cap.read(LIMIT).decode(errors="replace").replace("\r\n", "\n")
         if status is None:
             text += f"\nTime limit reached ({limit:g} s)"
-        elif status == -9:
+        elif stopped or status == -9:
             text += "\nStopped"
         elif status and (missing := re.search(r"ModuleNotFoundError: No module named '([\w.]+)'", ANSI.sub("", text))):
             text += f"\n'{missing[1].split('.')[0]}' isn't among the packages of this code. {hint}"

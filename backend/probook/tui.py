@@ -20,10 +20,10 @@ from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.message import Message
-from textual.widgets import Button, Footer, Input, Label, Markdown, OptionList, Select, Static, Switch, TextArea, Tree
+from textual.widgets import Button, DataTable, Footer, Input, Label, Markdown, OptionList, Select, Static, Switch, TextArea, Tree
 from textual.widgets.option_list import Option
 
-from . import api, config, nvim, themes
+from . import api, config, database, nvim, themes
 from .cite import Cite
 from .headings import Page, Painter, cell_pixels
 from .symbols import GRAMMARS, language
@@ -228,6 +228,8 @@ class Card(Vertical, can_focus=True):
         yield Static(head, classes="head")
         if s.get("stale"):
             yield Static("The code changed since you last reviewed this note. Press m when the note still fits.", classes="stale")
+        elif s.get("unreviewed"):
+            yield Static("Not reviewed yet: this note was written outside of ProBook. Press m when it fits the code.", classes="stale")
         yield Static(Text(broken) if broken else highlight(s["code"], s["lang"], self.app.current_theme.dark, s.get("start")), classes="error" if broken else "code")
         if not broken:
             acts = [("run", "Run")] * bool(s.get("runnable")) + [("source", "Go to code")] * bool(self.cite) + [("copy", "Copy code")]
@@ -252,7 +254,7 @@ class Card(Vertical, can_focus=True):
             self.call_after_refresh(w.scroll_visible)
 
     def check_action(self, action: str, parameters) -> bool:
-        need = {"source": self.cite, "history": self.cite, "copy_cite": self.cite, "run": self.seg.get("runnable"), "reviewed": self.seg.get("stale"), "copy": "code" in self.seg}
+        need = {"source": self.cite, "history": self.cite, "copy_cite": self.cite, "run": self.seg.get("runnable"), "reviewed": self.seg.get("stale") or self.seg.get("unreviewed"), "copy": "code" in self.seg}
         return bool(need.get(action, True))
 
     def action_copy(self):
@@ -273,7 +275,7 @@ class Card(Vertical, can_focus=True):
     @work
     async def action_reviewed(self):
         await self.app.ask("cite.reviewed", note=self.note, cite=self.cite, hash=self.seg["hash"])
-        self.seg["stale"] = False
+        self.seg["stale"] = self.seg["unreviewed"] = False
         await self.recompose()
         self.show_output()
 
@@ -551,6 +553,57 @@ class File(Document):
         return self.editor
 
 
+class Database(Vertical):
+    """The tables of a SQLite file, page by page."""
+    BINDINGS = [("n", "page(1)", "Next rows"), ("p", "page(-1)", "Previous rows"), ("r", "page(0)", "Read again")]
+
+    def __init__(self, doc: tuple):
+        super().__init__()
+        self.doc, self.data = doc, {}
+
+    @property
+    def target(self):
+        return self.query_one(DataTable)
+
+    def compose(self) -> ComposeResult:
+        yield Select([], id="tables", prompt="No tables")
+        yield DataTable(cursor_type="cell", zebra_stripes=True)
+        yield Static(id="rows", classes="hint")
+
+    def on_mount(self):
+        self.load(None, 0)
+
+    @work(exclusive=True, group="database")
+    async def load(self, table: str | None, offset: int):
+        try:
+            self.data = d = await self.app.ask("database.read", repo=self.doc[1], path=self.doc[2], table=table, offset=offset)
+        except Exception as e:
+            self.query_one("#rows", Static).update(Text(f"Couldn't read this database: {e}"))
+            return
+        choice = self.query_one("#tables", Select)
+        with choice.prevent(Select.Changed):
+            choice.set_options([(t["name"] + ("  (view)" if t["view"] else ""), t["name"]) for t in d["tables"]])
+            if d["table"]:
+                choice.value = d["table"]
+        grid = self.query_one(DataTable)
+        grid.clear(columns=True)
+        grid.add_columns(*(Text(c["name"], "bold") for c in d["columns"]))
+        for row in d["rows"]:
+            grid.add_row(*(Text("NULL", "dim italic") if v is None else Text(v.replace("\n", "⏎")[:60]) for v in row))
+        self.query_one("#rows", Static).update(database.span(d) + "  Read only")
+
+    @on(Select.Changed, "#tables")
+    def pick(self, event: Select.Changed):
+        if event.value != self.data.get("table"):
+            self.load(event.value, 0)
+
+    def action_page(self, step: int):
+        d = self.data
+        offset = d.get("offset", 0) + step * d.get("page", 0)
+        if offset >= 0 and (step < 1 or len(d.get("rows", [])) == d.get("page")):
+            self.load(d.get("table"), offset)
+
+
 class GitPage(Vertical):
     """Source control: changes, commit, sync and history."""
     BINDINGS = [("space", "stage", "Stage/unstage"), ("a", "stage_all", "Stage all")]
@@ -811,6 +864,8 @@ class ProBook(App):
     .buttons { height: auto; margin-top: 1; }
     .buttons Button { margin-right: 1; min-width: 9; width: auto; }
     Settings { padding: 1 2; }
+    Database DataTable { height: 1fr; }
+    Database #rows { height: 1; padding: 0 1; }
     .row { height: auto; margin-top: 1; }
     .row Static { width: 1fr; margin-left: 1; }
     Select { width: 40; }
@@ -1064,13 +1119,13 @@ class ProBook(App):
                 body = Note(doc, (await self.ask("note.read", name=doc[1]))["text"])
             elif doc[0] == "file":
                 r = await self.ask("file.read", repo=doc[1], path=doc[2])
-                if r.get("binary"):
+                if r.get("binary") and not r.get("database"):
                     opener = shutil.which("xdg-open") or shutil.which("open")
                     if not opener:
                         return self.notify("This file is not text and can't be shown in the terminal", severity="warning")
                     subprocess.Popen([opener, str(self.book.vault._file(doc[1], doc[2]))], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
                     return self.notify("Opened in the default program")
-                body = (Note if is_markdown(doc[2]) else File)(doc, r["text"])
+                body = Database(doc) if r.get("database") else (Note if is_markdown(doc[2]) else File)(doc, r["text"])
             else:
                 body = GitPage() if doc[0] == "git" else Settings()
             if doc in tiles.bodies:  # opened in the meantime
