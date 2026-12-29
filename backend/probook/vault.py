@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
@@ -92,11 +93,28 @@ def merge(mine: str, base: str, theirs: str) -> str | None:
     return p.stdout.decode() if p.returncode == 0 else None
 
 
+# The path comes in a variable: as a part of the script, quotes in a name could run something.
+RECYCLE = """
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName Microsoft.VisualBasic
+$kind = if (Test-Path -LiteralPath $env:PROBOOK_TRASH -PathType Container) { 'DeleteDirectory' } else { 'DeleteFile' }
+[Microsoft.VisualBasic.FileIO.FileSystem]::$kind($env:PROBOOK_TRASH, 'OnlyErrorDialogs', 'SendToRecycleBin')
+"""
+
+
+def trash_command(system: str = sys.platform) -> list[str]:
+    if system == "win32":
+        return ["powershell", "-NoProfile", "-NonInteractive", "-Command", RECYCLE]
+    # macOS has `trash` since version 14.
+    return ["/usr/bin/trash"] if system == "darwin" else ["gio", "trash", "--"]
+
+
 # Cited in [[Development/Decisions]]
 def trash(path: Path) -> None:
     """Into the trash, never deleted for good."""
     try:
-        p = subprocess.run(["gio", "trash", "--", str(path)], capture_output=True, text=True, timeout=60)
+        command = trash_command() + ([] if sys.platform == "win32" else [str(path)])
+        p = subprocess.run(command, env={**os.environ, "PROBOOK_TRASH": str(path)}, capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise VaultError(f"no trash available ({e}); nothing was deleted") from e
     if p.returncode:
@@ -373,7 +391,8 @@ class Vault:
         """
         with file_lock(self.root):
             path = self._note(name)
-            disk = path.read_bytes().decode("utf-8") if path.exists() else None
+            # As the window and the terminal got it: Windows editors end lines with \r\n.
+            disk = self.read_note(name) if path.exists() else None
             if base is None or disk is None or disk in (base, text):
                 self.write_note(name, text)
                 return {}

@@ -35,6 +35,7 @@ jobs:
   linux:
     needs: version
     strategy:
+      fail-fast: false
       matrix:
         include:
           # The oldest system decides which glibc the program needs.
@@ -80,7 +81,7 @@ jobs:
       - name: Try the .rpm
         run: |
           docker run --rm -v "$PWD:/src:ro" fedora:latest bash -c '
-            dnf install -qy /src/dist/*.rpm && useradd me && su me -c "/src/packaging/smoke.sh probook"'
+            dnf install -qy /src/dist/*.rpm /usr/bin/su && useradd me && su me -c "/src/packaging/smoke.sh probook"'
       - uses: actions/upload-artifact@v7
         with:
           name: linux-${{ matrix.arch }}

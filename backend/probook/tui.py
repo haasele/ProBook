@@ -8,6 +8,7 @@ import posixpath
 import re
 import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path, PurePosixPath
 
@@ -1120,7 +1121,7 @@ class ProBook(App):
             elif doc[0] == "file":
                 r = await self.ask("file.read", repo=doc[1], path=doc[2])
                 if r.get("binary") and not r.get("database"):
-                    opener = shutil.which("xdg-open") or shutil.which("open")
+                    opener = shutil.which("explorer" if os.name == "nt" else "open" if sys.platform == "darwin" else "xdg-open")
                     if not opener:
                         return self.notify("This file is not text and can't be shown in the terminal", severity="warning")
                     subprocess.Popen([opener, str(self.book.vault._file(doc[1], doc[2]))], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)

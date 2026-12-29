@@ -325,7 +325,7 @@ def _repo(tmp_path, name="r1"):
 
 def test_database(tmp_path):
     app, base = _repo(tmp_path)
-    file = base / "shop data?.db"
+    file = base / ("shop data#.db" if os.name == "nt" else "shop data?.db")
     db = sqlite3.connect(file)
     db.execute("PRAGMA journal_mode = WAL")
     db.executescript("""CREATE TABLE "my items" (id INTEGER PRIMARY KEY, name TEXT, "a ""b" BLOB);
@@ -419,6 +419,28 @@ def test_links_follow_renames(tmp_path):
     assert v.read_note("N").startswith("[[c/d/Foreign]] [[c/d/Foreign]]")
 
 
+@pytest.mark.skipif(not (os.environ.get("CI") and sys.platform in ("win32", "darwin")), reason="would fill the trash of this computer")
+def test_trash_of_this_system(tmp_path):
+    from probook.vault import trash
+
+    file, folder = tmp_path / "it's $(a) note.md", tmp_path / "folder"
+    file.write_text("x")
+    folder.mkdir()
+    (folder / "a.md").write_text("x")
+    trash(file)
+    trash(folder)
+    assert not list(tmp_path.iterdir())
+
+
+def test_windows_line_endings_are_no_conflict(tmp_path):
+    app, _ = _repo(tmp_path)
+    note = app.vault.root / "notes/A.md"
+    note.write_bytes(b"one\r\ntwo\r\n")
+    text = app.call("note.read", {"name": "A"})["text"]
+    assert "conflict" not in app.call("note.write", {"name": "A", "text": text + "three\n", "base": text})
+    assert app.vault.read_note("A") == "one\ntwo\nthree\n"
+
+
 def test_deleting_goes_to_the_trash(tmp_path, monkeypatch):
     app, base = _repo(tmp_path)
     (base / "a.py").write_text("x")
@@ -429,7 +451,9 @@ def test_deleting_goes_to_the_trash(tmp_path, monkeypatch):
         return subprocess.CompletedProcess(cmd, 0, "", "")
     monkeypatch.setattr(subprocess, "run", fake)
     app.call("file.delete", {"repo": "r1", "path": "a.py"})
-    assert calls == [["gio", "trash", "--", str(base / "a.py")]]
+    from probook.vault import trash_command
+    assert calls == [trash_command() + ([] if os.name == "nt" else [str(base / "a.py")])]
+    assert trash_command("linux") == ["gio", "trash", "--"]
 
     def missing(cmd, **kw):
         raise FileNotFoundError("gio")

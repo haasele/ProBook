@@ -113,7 +113,7 @@ You can run citations and code blocks in the note: the play button on the card, 
 - Ctrl+click opens `[[Note]]`, citations (jumps to the file) and web links.
 - Notes save themselves. The file name follows the first line, without spaces and special characters (“My new File” becomes `MynewFile.md`); the explorer shows the line itself. Names given by hand stay.
 - When you rename or move a note, `[[links]]` in other notes follow.
-- Deleting moves to the trash (`gio trash`).
+- Deleting moves to the trash of your system.
 - Right-click on a page: formatting, inserting, bundle, *Render page…* (PDF in the current theme through Chromium/Chrome, otherwise HTML; saved in `~/.cache/probook/render`).
 
 | Action | Shortcut |
@@ -166,7 +166,7 @@ There is also completion with automatic imports, parameter help, quick fixes and
 - **Trust:** a language server may run code from the repository (such as build scripts). So it only starts once you trust the repository in the banner above the code. To take that back: Settings → Language servers.
 - **Installation:** servers in your `PATH` are used. ProBook downloads basedpyright, Ruff (Python) and vtsls (JavaScript, TypeScript) by itself on the first start; this needs `uv` (Python) and `bun` (JavaScript, TypeScript). It installs all others only when you click, shows the commands first and puts everything into `~/.local/share/probook/servers`. For some servers there is only a hint on how to install them.
 - **Changes across several files** (rename, refactoring) are shown before writing if they affect files that aren't open, and they can be undone. ProBook refuses changes outside the repositories, and refactorings that create or delete files themselves.
-- **File menu in the tree:** run, run tests, terminal, compare, changes, history, copy paths and remote URL, new file, rename (imports follow if the server can do that), delete to the trash (`gio trash`).
+- **File menu in the tree:** run, run tests, terminal, compare, changes, history, copy paths and remote URL, new file, rename (imports follow if the server can do that), delete to the trash.
 - **Files that aren't text:** pictures and SVG are shown, PDFs through `pdftoppm` (Poppler). Audio and video play in the tab, which needs `ffmpeg`, `ffprobe` and `ffplay`; otherwise the default program opens them.
 - **End-to-end tests** with real servers: `XDG_CONFIG_HOME=$(mktemp -d) PROBOOK_E2E=1 cargo test -- --ignored --test-threads=1`. They need basedpyright, Ruff, vtsls, gopls, rust-analyzer, clangd and ffmpeg.
 
