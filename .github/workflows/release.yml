@@ -139,7 +139,7 @@ jobs:
           (cd stage && 7z a -bso0 "../dist/ProBook-$VERSION-windows-x64-portable.zip" ProBook)
           # From version 6 on, WiX asks for a fee.
           dotnet tool install --global wix --version 5.0.2
-          "$USERPROFILE/.dotnet/tools/wix" build packaging/windows/probook.wxs -arch x64 -d "Version=$VERSION" -d "Stage=stage\ProBook" -pdbtype none -o "dist/ProBook-$VERSION-windows-x64.msi"
+          "$USERPROFILE/.dotnet/tools/wix" build packaging/windows/probook.wxs -arch x64 -d "Version=$VERSION" -d "Root=$(cygpath -w "$PWD")" -pdbtype none -o "dist/ProBook-$VERSION-windows-x64.msi"
       - name: Try the ZIP
         run: |
           7z x -bso0 -o"$RUNNER_TEMP/zip" dist/*.zip

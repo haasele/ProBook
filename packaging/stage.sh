@@ -15,13 +15,15 @@ mkdir -p "$programs" "$backend"
 git archive HEAD:backend | tar -x -C "$backend"
 rm -rf "$backend/tests"
 
+# macOS has only the second one, Git for Windows only the first.
+sha256=$(command -v sha256sum || echo "shasum -a 256")
 found=()
 for target in "$@"; do
   case $target in *windows*) file=uv-$target.zip ;; *) file=uv-$target.tar.gz ;; esac
   url=https://github.com/astral-sh/uv/releases/download/$UV/$file
   curl -fsSL --retry 3 -o "$work/$file" "$url"
   # Written into this repository: a file exchanged later on GitHub is noticed.
-  (cd "$work" && grep " $file\$" "$OLDPWD/packaging/uv.sha256" | shasum -a 256 -c -)
+  (cd "$work" && grep " $file\$" "$OLDPWD/packaging/uv.sha256" | $sha256 -c -)
   mkdir "$work/$target"
   case $file in
     *.zip) unzip -q "$work/$file" -d "$work/$target" && found+=("$work/$target/uv.exe") ;;

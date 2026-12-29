@@ -1,9 +1,9 @@
-<!-- wix build -arch x64 -d Version=… -d Stage=… -->
+<!-- wix build -arch x64 -d Version=… -d Root=… (this repository, absolute) -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="ProBook" Manufacturer="haasele" Version="$(Version)" UpgradeCode="7f0c2b5e-3f0a-4f53-9d6b-5f1f0a0e7c41" Scope="perMachine">
     <MajorUpgrade DowngradeErrorMessage="A newer version of ProBook is already installed." />
     <MediaTemplate EmbedCab="yes" />
-    <Icon Id="ProBook.ico" SourceFile="packaging\icon.ico" />
+    <Icon Id="ProBook.ico" SourceFile="$(Root)\packaging\icon.ico" />
     <Property Id="ARPPRODUCTICON" Value="ProBook.ico" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/haasele/ProBook" />
 
@@ -12,7 +12,7 @@
     </StandardDirectory>
 
     <ComponentGroup Id="Program" Directory="INSTALLFOLDER">
-      <Files Include="$(Stage)\**" />
+      <Files Include="$(Root)\stage\ProBook\**" />
     </ComponentGroup>
 
     <Component Id="Path" Directory="INSTALLFOLDER" Guid="b5c1c7b4-52c0-4c0f-8f0e-0d6a3f0b9a12">
