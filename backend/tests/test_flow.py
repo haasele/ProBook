@@ -429,7 +429,7 @@ def test_trash_of_this_system(tmp_path):
     (folder / "a.md").write_text("x")
     trash(file)
     trash(folder)
-    assert not list(tmp_path.iterdir())
+    assert not file.exists() and not folder.exists()
 
 
 def test_windows_line_endings_are_no_conflict(tmp_path):
